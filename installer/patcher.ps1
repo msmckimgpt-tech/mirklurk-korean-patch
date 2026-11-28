@@ -20,6 +20,10 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
+# A parent shell (for example PowerShell 7) can pass its own module path, which makes Windows
+# PowerShell load incompatible modules and lose basic commands. Use only the built-in modules.
+if ($PSVersionTable.PSVersion.Major -le 5) { $env:PSModulePath = Join-Path $PSHOME 'Modules' }
+
 $AppId = '3972980'
 $BackupName = 'KoreanPatch_Backup'
 $IniNames = @('UI.ini', 'Items.ini', 'Bestiary.ini', 'Keys.ini', 'Nature.ini')
@@ -34,7 +38,13 @@ function Say([string]$message) { Write-Host $message }
 function Step([string]$message) { Write-Host "  - $message" }
 
 function Get-Sha([string]$path) {
-    return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToUpperInvariant()
+    # .NET directly, so hashing does not depend on module loading.
+    $stream = [System.IO.File]::Open($path, 'Open', 'Read', 'Read')
+    try {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        try { return [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') }
+        finally { $sha.Dispose() }
+    } finally { $stream.Dispose() }
 }
 
 function Read-Json([string]$path) {

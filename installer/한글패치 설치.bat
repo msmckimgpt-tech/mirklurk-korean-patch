@@ -5,6 +5,7 @@ if not exist "%~dp0installer\patcher.ps1" (
   pause
   exit /b 1
 )
+set "PSModulePath="
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0installer\patcher.ps1" -Mode install %*
 set "KOPATCH_RC=%ERRORLEVEL%"
 echo.

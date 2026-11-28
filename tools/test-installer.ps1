@@ -196,7 +196,29 @@ Check 'restore exit 0' ($r.Code -eq 0)
 Move-Item -LiteralPath (Join-Path $Work 'Settings.keep') -Destination $settings
 Check-Original 'no-settings round trip'
 
-Write-Host '[12] leave an installed copy for the runtime check'
+Write-Host '[12] bat started from a shell that passes a PowerShell 7 module path'
+$r = Run-Bat $restore
+Check-Original 'before polluted module path'
+$savedModulePath = $env:PSModulePath
+# A broken Utility module that shadows the built-in one, like the PowerShell 7 module folder does.
+$shadow = Join-Path $Work 'shadow-modules'
+$shadowUtility = Join-Path $shadow 'Microsoft.PowerShell.Utility'
+New-Item -ItemType Directory -Force -Path $shadowUtility | Out-Null
+Set-Content -LiteralPath (Join-Path $shadowUtility 'Microsoft.PowerShell.Utility.psd1') -Encoding ASCII -Value "@{ ModuleVersion = '7.0.0.0'; PowerShellVersion = '7.0'; CompatiblePSEditions = @('Core'); CmdletsToExport = @('Get-FileHash','ConvertTo-Json','ConvertFrom-Json') }"
+try {
+    $paths = @($shadow, (Join-Path $env:ProgramFiles 'PowerShell\7\Modules'), $savedModulePath)
+    $env:PSModulePath = $paths -join ';'
+    $r = Run-Bat $install
+    $installCode = $r.Code
+    if ($installCode -ne 0) { Write-Host $r.Text }
+    $r = Run-Bat $restore
+    $restoreCode = $r.Code
+} finally { $env:PSModulePath = $savedModulePath }
+Check 'polluted module path : install exit 0' ($installCode -eq 0)
+Check 'polluted module path : restore exit 0' ($restoreCode -eq 0)
+Check-Original 'polluted module path round trip'
+
+Write-Host '[13] leave an installed copy for the runtime check'
 $r = Run-Bat $install
 Check-Installed 'final install'
 
