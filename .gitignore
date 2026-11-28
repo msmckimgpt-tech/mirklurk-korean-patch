@@ -13,3 +13,5 @@ __pycache__/
 /promo/
 # 롤링 중 수집한 댓글 원문과 대기열 (비공개)
 /.rolling/
+# Claude Code 세션 로컬 파일
+/.claude/
