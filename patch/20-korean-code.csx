@@ -263,10 +263,43 @@ Sub(TEXT, "dialogue-return",
     "        if (switchBack)\n        {\n            dialogue = false;\n            col = global.c_oldTerracotta;\n        }\n    }\n    return yy;\n}");
 Sub(UIDRAW, "dialogue-capture",
     "textf_parse_dialogue(M.currentText, TX, TY, sep, w);",
-    "M.koTextEnd = textf_parse_dialogue(M.currentText, TX, TY, sep, w);");
+    "M.koTextEnd = textf_parse_dialogue(M.currentText, TX, TY, sep, w);\n" +
+    "            if (global.language == \"Korean\")\n            {\n                M.koDrawnText = M.currentText;\n            }");
+
+// ---- NPC dialogue window placement. The window is 360 units wide and opens with its left edge at
+// the screen centre, so at 1280x720 and UI scale 2 its right side (and the text) is off screen.
+// In Korean it is moved inside the screen once for each new page (also after a resolution or UI
+// scale change), after the page's real height is known. It is not moved while it is being dragged,
+// and not again for the same page, so the player can still place it anywhere. A reply button can
+// change the text later in the same event; the drawn text is compared so that the move waits for
+// the next frame, when the height belongs to the new text. A window larger than the screen (UI
+// scale 4 at 1280x720) is aligned to the left and top edges. Its width is not changed: a narrower
+// window wraps into more lines and pushes the reply buttons below the screen.
 After(UIDRAW, "dialogue-height",
     "M.HEIGHT = max(OLH + sprite_get_height(spr_ui_portrait_frames), string_height_ext(M.currentText, sep, w) + (FA * 2) + (6 * S));",
-    "            if (global.language == \"Korean\")\n            {\n                M.HEIGHT = max(M.HEIGHT, ((M.koTextEnd - M.Y) / global.SCALE) + 50);\n            }");
+    @"            if (global.language == ""Korean"")
+            {
+                M.HEIGHT = max(M.HEIGHT, ((M.koTextEnd - M.Y) / global.SCALE) + 50);
+                if (M.koDrawnText == M.currentText)
+                {
+                    if (!variable_struct_exists(M, ""koFitKey"") || M.koFitKey != (M.currentText + string(window_get_width()) + ""x"" + string(window_get_height()) + ""x"" + string(global.SCALE)))
+                    {
+                        M.koFitKey = M.currentText + string(window_get_width()) + ""x"" + string(window_get_height()) + ""x"" + string(global.SCALE);
+                        if (!M.grabbed && window_get_width() > 0 && window_get_height() > 0)
+                        {
+                            M.X = clamp(M.X, 0, max(0, window_get_width() - (M.WIDTH * global.SCALE)));
+                            M.Y = clamp(M.Y, 16 * global.SCALE, max(16 * global.SCALE, window_get_height() - (M.HEIGHT * global.SCALE)));
+                        }
+                    }
+                }
+            }");
+// ---- Help box in the lower right corner. The quick bar is drawn after it and its top edge is
+// about 33 units above the bottom of the screen, while the last text line ends 31 units above,
+// so the bar covers the bottom of that line. In Korean the box is drawn 8 units higher (not at
+// scales above 3, where the longest texts already reach the top of a 720p screen).
+Sub(UIDRAW, "helpbox-lift",
+    "var TTY = tty - (S * 3);",
+    "var TTY = tty - (S * ((global.language == \"Korean\" && S <= 3) ? 11 : 3));");
 
 // ---- Korean IME. The runner only positions the IME composition window and never turns the IME
 // off, so with the IME in Hangul mode every game key opens a composition box at the top-left of
