@@ -276,13 +276,15 @@ After(UIDRAW, "dialogue-height",
 // value is declared ty_real. No new local variable is added to the event.
 //   ImmAssociateContext(hwnd, NULL)                 detach
 //   ImmAssociateContextEx(hwnd, NULL, IACE_DEFAULT) restore (IACE_DEFAULT = 0x10)
+// obj_menu defines editingName only when it is created on the main menu; the in-game pause
+// menu and the death screen use the same object without it, so its existence must be checked.
 After("gml_Object_cursor_Step_1", "korean-ime",
     "if (!global.GML)\n{\n    steam_update();\n}",
     @"if (!variable_global_exists(""koImeDetached""))
 {
     global.koImeDetached = false;
 }
-if (global.koImeDetached != (global.language == ""Korean"" && !(instance_exists(obj_menu) && obj_menu.editingName)))
+if (global.koImeDetached != (global.language == ""Korean"" && !(instance_exists(obj_menu) && variable_instance_exists(obj_menu.id, ""editingName"") && obj_menu.editingName)))
 {
     if (!variable_global_exists(""koImeOff""))
     {
