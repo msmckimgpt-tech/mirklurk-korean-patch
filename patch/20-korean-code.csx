@@ -254,6 +254,20 @@ After("gml_Object_UI_Create_0", "mouse-side2",
     "MBside2String = textf_get_text(\"Keys.ini\", \"Keys\", \"MouseSide1\");",
     "if (global.language == \"Korean\")\n{\n    MBside2String = textf_get_text(\"Keys.ini\", \"Keys\", \"MouseSide2\");\n}");
 
+// ---- NPC dialogue box height. The original sizes the box with string_height_ext, but draws the
+// text with its own word wrapper, which can use more lines and then hide under the reply buttons.
+// The wrapper now returns the y of its last line, and in Korean the box is at least tall enough
+// for it. (A struct member is used so that no new local variable is added to the draw event.)
+Sub(TEXT, "dialogue-return",
+    "        if (switchBack)\n        {\n            dialogue = false;\n            col = global.c_oldTerracotta;\n        }\n    }\n}",
+    "        if (switchBack)\n        {\n            dialogue = false;\n            col = global.c_oldTerracotta;\n        }\n    }\n    return yy;\n}");
+Sub(UIDRAW, "dialogue-capture",
+    "textf_parse_dialogue(M.currentText, TX, TY, sep, w);",
+    "M.koTextEnd = textf_parse_dialogue(M.currentText, TX, TY, sep, w);");
+After(UIDRAW, "dialogue-height",
+    "M.HEIGHT = max(OLH + sprite_get_height(spr_ui_portrait_frames), string_height_ext(M.currentText, sep, w) + (FA * 2) + (6 * S));",
+    "            if (global.language == \"Korean\")\n            {\n                M.HEIGHT = max(M.HEIGHT, ((M.koTextEnd - M.Y) / global.SCALE) + 50);\n            }");
+
 // ---- Images registered by 15-images.csx.
 if (Data.Sprites.ByName("spr_pop_miss_ko") == null)
     throw new ScriptException("20-korean-code: run 15-images.csx first");
