@@ -36,6 +36,34 @@ def allowed_chars():
     return codes
 
 
+# Particle markers {withBatchim/withoutBatchim} work only directly after a key token in these keys.
+JOSA_SECTIONS = ('UI.ini|TTgen|', 'UI.ini|TThelper|', 'UI.ini|Tutorial|', 'UI.ini|Menus|PressEnter')
+JOSA = re.compile(r'(FFF|LLL|RRR|SSS|UUU|EEE|XXX|KKK)\{(을/를|이/가|은/는|과/와|으로/로|이나/나)\}')
+
+
+def check_format(key_id, english, korean):
+    """Value shapes required by patch/FORMAT.md."""
+    errors = []
+    stripped = JOSA.sub(r'', korean)
+    if '{' in stripped or '}' in stripped:
+        errors.append('braces are only allowed as a particle marker directly after a key token')
+    if JOSA.search(korean) and not key_id.startswith(JOSA_SECTIONS):
+        errors.append('particle marker used in a key that does not expand it')
+    for m in re.finditer(r'(FFF|LLL|RRR|SSS|UUU|EEE|XXX|KKK)(?=[은는이가을를과와으로])', korean):
+        errors.append(f'particle glued to key token {m.group(1)}; use the marker or the word 키')
+    if key_id == 'UI.ini|Menus|UIscale' and not korean.endswith(': '):
+        errors.append("UIscale must end with ': '")
+    if key_id == 'UI.ini|TTgen|QuickKey' and ':' in korean:
+        errors.append('QuickKey must not contain a colon')
+    if key_id == 'UI.ini|Pops|ItemUsed' and ':' in korean:
+        errors.append('ItemUsed must not contain a colon')
+    if key_id == 'UI.ini|Pops|Dodge' and '!' in korean:
+        errors.append('Dodge must not contain !')
+    if key_id != 'UI.ini|Menus|UIscale' and korean != korean.strip() and english == english.strip():
+        errors.append('leading or trailing space')
+    return errors
+
+
 def check_value(key_id, english, korean, charset):
     errors, warns = [], []
     if english.strip() and not korean.strip():
@@ -68,6 +96,7 @@ def check_value(key_id, english, korean, charset):
             errors.append(f'*word* must stand alone: {m.group(0)}')
     if key_id == 'UI.ini|Pops|ItemUsed' and re.search(r'\d', korean):
         errors.append('ItemUsed must not contain digits')
+    errors.extend(check_format(key_id, english, korean))
     bad = sorted({c for c in korean if ord(c) not in charset})
     if bad:
         errors.append('characters missing from font: ' + ' '.join(f'{c}(U+{ord(c):04X})' for c in bad))
