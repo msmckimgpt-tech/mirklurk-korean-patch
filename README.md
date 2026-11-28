@@ -44,7 +44,7 @@ Steam Windows판 **Mirklurk: Every Step Matters**의 비공식 한국어 팬 패
 
 ## 제보
 
-번역 누락, 어색한 표현, 깨진 화면, 설치 문제는 [Issues](https://github.com/msmckimgpt-tech/mirklurk-korean-patch/issues)에 남겨 주세요. 화면 캡처와 UI 배율을 함께 적어 주시면 좋습니다.
+번역 누락, 어색한 표현, 깨진 화면, 설치 문제는 [**새 제보 작성**](https://github.com/msmckimgpt-tech/mirklurk-korean-patch/issues/new/choose)에서 남겨 주세요. 양식에 맞춰 아는 만큼만 적으시면 됩니다. 화면 캡처와 UI 배율이 있으면 찾기 쉽습니다.
 
 ## 안내
 
