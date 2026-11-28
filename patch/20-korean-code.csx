@@ -249,6 +249,11 @@ Sub(SMART, "map-font",
     "else if (global.language == \"Russian\")",
     "else if (global.language == \"Russian\" || global.language == \"Korean\")");
 
+// ---- The original loads the second side button's name from the first one's key.
+After("gml_Object_UI_Create_0", "mouse-side2",
+    "MBside2String = textf_get_text(\"Keys.ini\", \"Keys\", \"MouseSide1\");",
+    "if (global.language == \"Korean\")\n{\n    MBside2String = textf_get_text(\"Keys.ini\", \"Keys\", \"MouseSide2\");\n}");
+
 // ---- Images registered by 15-images.csx.
 if (Data.Sprites.ByName("spr_pop_miss_ko") == null)
     throw new ScriptException("20-korean-code: run 15-images.csx first");

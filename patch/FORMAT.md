@@ -19,7 +19,7 @@
 | `UI.ini [TTgen]` `Value`, `TotalSales`, `TotalCost` | `판매 합계: ` 뒤에 동전 그림 |
 | `UI.ini [AEsGeneral]` `TurnTillDeath` | `죽음까지 남은 턴: 3` |
 | `UI.ini [Menus]` `Auto`, `Sensitivity`, `DeadZone`, `ObjectFade`, `CursorMovement`, `ScrollZoom`, `Version` | `자동: 1920x1080`, `감도: 100%`, `버전: 1.0.1.5` |
-| `UI.ini [Menus]` `CharEdit4`~`CharEdit6` | `체형: 남성`, `난이도: 보통`, `사망 시: 영구 사망` |
+| `UI.ini [Menus]` `CharEdit4`~`CharEdit6` | `체형: 남성`, `난이도: 보통`, `사망 시: 영구 죽음` |
 | `Items.ini [ItemMisc]` `ChopPower` | `벌목력: 3` (숫자만 색이 바뀐다) |
 
 - `Menus` `Male`, `Female`, `Diffs1`~`Diffs3`, `DeathOption0`~`2`, `LeftStick`, `RightStick`, `UI.ini [DamageClasses]`는 위 라벨 뒤에 오는 **값**이다. 짧은 명사로 쓴다.
@@ -35,8 +35,8 @@
 조립: `<DayLabel><TurnTill>: <턴 수>` (사이에 공백 없음)
 
 - `TurnTill`은 시각 이름 **바로 뒤에 붙는 꼬리말**이다. 조사로 시작한다.
-  - `TurnTill="까지 남은 턴"` → `해돋이까지 남은 턴: 12`, `땅거미까지 남은 턴: 40`
-- 이 자리에 오는 것은 `DayLabel1`(해돋이)과 `DayLabel6`(해 질 녘)이다. `까지`처럼 받침과 상관없는 조사만 쓴다.
+  - `TurnTill="까지 남은 턴"` → `해돋이까지 남은 턴: 12`, `황혼까지 남은 턴: 40`
+- 이 자리에 오는 것은 `DayLabel1`(해돋이)과 `DayLabel6`(황혼)이다. `까지`처럼 받침과 상관없는 조사만 쓴다.
 - `DayLabel0`~`8`은 단독으로도 표시되므로 조사 없는 명사로 쓴다.
 
 ### 2.2 턴당·하루당: `UI.ini [Main] PERTURN`, `PERDAY`
@@ -56,7 +56,7 @@
 
 ### 2.3 수와 단위: 공백 없이 붙는다
 
-- `Items.ini [Category] Tile`, `Tiles`: 둘 다 `칸` → `원거리 사거리: 6칸`, `조명 범위: 4칸`
+- `Items.ini [Category] Tile`, `Tiles`: 둘 다 `칸` → `원거리 사거리: 6칸`, `빛 반경: 4칸`
 - `UI.ini [Main] TURNS`: `턴` → `연소 시간: 5.0턴`, `클레이: 12턴`
 - `UI.ini [Main] FOREVER`: `턴 수` 자리를 통째로 대신한다. → `연소 시간: 거의 무한`
 
@@ -78,7 +78,7 @@
 화면: `<아이템 이름> <보유>/<필요>` (예: `마른 나뭇가지 1/3`). 개수 부분만 충족 여부 색이 된다.
 
 - 아이템 이름은 띄어쓰기가 여러 번 있어도 된다. 조사를 붙이지 않은 명사로 쓴다.
-- 다른 조립에서도 같은 이름을 쓴다: `아이템 파손: 돌도끼`, `수리 재료: 숫돌`, 제작 제목 `횃불 (x2)`, 지도 제목 `지도 C,3`.
+- 다른 조립에서도 같은 이름을 쓴다: `아이템 파손: 돌도끼`, `수리 재료: 숫돌`, 제작 제목 `횃불 (x2)`, 지도 제목 `지역 지도 C,3`.
 
 ### 2.7 그 밖의 팝업·라벨
 
@@ -88,11 +88,11 @@
 | `UI.ini [Pops] Dodge` | `<값>!` | `회피` → `회피!` (느낌표를 넣지 않는다) |
 | `Items.ini [Category] Durability` | `<값>: 5 / 10`, `<값> +2`, `<값> + 2 (3/10)` | `내구도` |
 | `Items.ini [Category] Waterproof` | `<값>: 20%`, `<값> +10%`, `<값> + 10% (20%)` | `방수` |
-| `Items.ini [Category] SparkChance` | `<값> +5%` | `점화 확률` |
+| `Items.ini [Category] SparkChance` | `<값> +5%` | `불티 확률` |
 | `Items.ini [Category] BurnTime` | `<값>: 5턴`, `<값> + 5` | `연소 시간` |
 | `Items.ini [Category] OilLeft` | `<값>: 3 / 10`, `<값> + 5` | `남은 기름` |
 | `Items.ini [Category] Portion` (`UI.ini [Main] HUNGER`와 결합) | `<HUNGER>: +20% / <Portion> (+5%)` | `포만감: +20% / 1회분 (+5%)` |
-| `UI.ini [Actions] Harvest` | `<값>:  2x  1.5x` (수치 위치에 도끼·칼 아이콘) | `수확`처럼 짧은 명사 |
+| `UI.ini [Actions] Harvest` | `<값>:  2x  1.5x` (수치 위치에 도끼·칼 아이콘) | `채집`처럼 짧은 명사 |
 | `Items.ini [Category] ToolBonus` | `<값>: 1.5x` | `도구 보너스` |
 
 ## 3. 나무 이름과 부위: `Nature.ini [Titles]` + `UI.ini [TreeStuff]`

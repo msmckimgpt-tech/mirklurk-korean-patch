@@ -44,7 +44,7 @@ JOSA = re.compile(r'(FFF|LLL|RRR|SSS|UUU|EEE|XXX|KKK)\{(을/를|이/가|은/는|
 def check_format(key_id, english, korean):
     """Value shapes required by patch/FORMAT.md."""
     errors = []
-    stripped = JOSA.sub(r'', korean)
+    stripped = JOSA.sub(r'\1', korean)
     if '{' in stripped or '}' in stripped:
         errors.append('braces are only allowed as a particle marker directly after a key token')
     if JOSA.search(korean) and not key_id.startswith(JOSA_SECTIONS):
