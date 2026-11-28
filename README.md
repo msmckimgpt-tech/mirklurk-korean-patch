@@ -41,6 +41,7 @@ Steam Windows판 **Mirklurk: Every Step Matters**의 비공식 한국어 팬 패
 - 1280x720에서 UI 배율을 3 이상으로 올리면 큰 창이 화면을 벗어날 수 있습니다.
 - 알림 팝업 여러 개가 동시에 뜨면 서로 겹칠 수 있고, 긴 도움말의 마지막 줄이 화면 아래에 걸릴 수 있습니다.
 - NPC 대화창은 화면 가운데에서 열려, 좁은 해상도와 높은 UI 배율에서는 오른쪽이 잘릴 수 있습니다.
+
 ## 제보
 
 번역 누락, 어색한 표현, 깨진 화면, 설치 문제는 [Issues](https://github.com/msmckimgpt-tech/mirklurk-korean-patch/issues)에 남겨 주세요. 화면 캡처와 UI 배율을 함께 적어 주시면 좋습니다.
