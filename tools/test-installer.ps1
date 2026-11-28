@@ -6,7 +6,8 @@
 param(
     [Parameter(Mandatory)][string]$OriginalGame,
     [Parameter(Mandatory)][string]$Zip,
-    [Parameter(Mandatory)][string]$Work
+    [Parameter(Mandatory)][string]$Work,
+    [string]$PreviousZip
 )
 $ErrorActionPreference = 'Stop'
 $script:failures = 0
@@ -218,7 +219,35 @@ Check 'polluted module path : install exit 0' ($installCode -eq 0)
 Check 'polluted module path : restore exit 0' ($restoreCode -eq 0)
 Check-Original 'polluted module path round trip'
 
-Write-Host '[13] leave an installed copy for the runtime check'
+if ($PreviousZip) {
+    Write-Host '[13] upgrade from the previously published package'
+    $r = Run-Bat $restore
+    Check-Original 'before upgrade test'
+    $oldRoot = Join-Path $Work '이전 버전'
+    [System.IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path -LiteralPath $PreviousZip).ProviderPath, $oldRoot, [System.Text.Encoding]::UTF8)
+    $oldPkg = (Get-ChildItem -LiteralPath $oldRoot -Directory | Select-Object -First 1).FullName
+    $oldManifest = Get-Content -LiteralPath (Join-Path $oldPkg 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $newPkg = $pkg; $pkg = $oldPkg
+    $r = Run-Bat $install
+    $pkg = $newPkg
+    Check "old $($oldManifest.version) installed" ($r.Code -eq 0 -and (Sha $dataWin) -eq $oldManifest.patchedSha256)
+    $r = Run-Bat $install
+    Write-Host $r.Text
+    Check 'upgrade exit 0' ($r.Code -eq 0)
+    Check-Installed 'upgrade'
+    $r = Run-Bat $restore
+    Check 'restore after upgrade exit 0' ($r.Code -eq 0)
+    Check-Original 'restore after upgrade'
+
+    Write-Host '[14] restore directly with the new package over an old installation'
+    $pkg = $oldPkg; $r = Run-Bat $install; $pkg = $newPkg
+    Check 'old version installed again' ((Sha $dataWin) -eq $oldManifest.patchedSha256)
+    $r = Run-Bat $restore
+    Check 'new restore over old install exit 0' ($r.Code -eq 0)
+    Check-Original 'new restore over old install'
+}
+
+Write-Host '[15] leave an installed copy for the runtime check'
 $r = Run-Bat $install
 Check-Installed 'final install'
 

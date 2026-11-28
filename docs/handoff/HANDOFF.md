@@ -2,8 +2,8 @@
 
 ## 현재 상태 (2026-11-28)
 
-- 공개 저장소 `msmckimgpt-tech/mirklurk-korean-patch`. 최신 릴리스는 프리뷰 **v0.9.1**. v0.9.0은 설치기 결함이 있어 설명에 안내를 달았다.
-- 개발 PC의 설치본에 v0.9.1을 적용했다. 복구는 릴리스 ZIP의 `원본 복구.bat`.
+- 공개 저장소 `msmckimgpt-tech/mirklurk-korean-patch`. 최신 릴리스는 프리뷰 **v0.9.2**(한글 입력기 때문에 조작이 막히던 문제 수정). v0.9.0은 설치기 결함이 있어 설명에 안내를 달았다.
+- 개발 PC의 설치본에는 v0.9.1이 적용돼 있었고, v0.9.2는 사용자가 게임을 끈 뒤 적용한다. 복구는 릴리스 ZIP의 `원본 복구.bat`.
 - 승인된 추가 작업(2026-11-28): 디시 홍보용 8장 움짤 만화, 7일 댓글 롤링. 확정 사양은 아래.
 
 ## 롤링 확정 사양
@@ -26,7 +26,7 @@
 
 - `E:\SteamLibrary\steamapps\common\Mirklurk Every Step Matters`, AppID 3972980, buildid 26967583
 - 원본 data.win SHA-256 `262A5D80A360E5020284AE0ECF87DC87513116E34B6EE801497FBE00EF2A0E71`
-- 패치 결과 SHA-256 `08DF8462BB80E7EDC5B1D339AA1E1CB180B943BA5551AEDFE8B9A6E42B2815B2`
+- 패치 결과 SHA-256 `56A1352A15675F627E4E66AE33051B368167E4F25E90375E802158F3B1E3E936`
 
 ## 작업 방법
 

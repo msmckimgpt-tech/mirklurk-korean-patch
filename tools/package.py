@@ -41,6 +41,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('original', type=Path)
     parser.add_argument('--skip-validate', action='store_true')
+    parser.add_argument('--work', type=Path, default=ROOT / '.work' / 'package',
+                        help='folder for the intermediate build (use another one while tests read the default)')
     args = parser.parse_args()
 
     version = (ROOT / 'VERSION').read_text(encoding='ascii').strip()
@@ -49,7 +51,7 @@ def main():
     if not args.skip_validate:
         subprocess.run([sys.executable, '-I', '-X', 'utf8', str(ROOT / 'tools' / 'validate.py'), '--quiet-warnings'], check=True)
 
-    built = ROOT / '.work' / 'package' / 'data.win'
+    built = args.work.resolve() / 'data.win'
     subprocess.run([sys.executable, '-I', '-X', 'utf8', str(ROOT / 'tools' / 'build_win.py'), str(args.original),
                     str(built), '--check-deterministic'], check=True)
     patched_sha = sha256(built)

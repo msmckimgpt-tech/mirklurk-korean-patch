@@ -268,6 +268,38 @@ After(UIDRAW, "dialogue-height",
     "M.HEIGHT = max(OLH + sprite_get_height(spr_ui_portrait_frames), string_height_ext(M.currentText, sep, w) + (FA * 2) + (6 * S));",
     "            if (global.language == \"Korean\")\n            {\n                M.HEIGHT = max(M.HEIGHT, ((M.koTextEnd - M.Y) / global.SCALE) + 50);\n            }");
 
+// ---- Korean IME. The runner only positions the IME composition window and never turns the IME
+// off, so with the IME in Hangul mode every game key opens a composition box at the top-left of
+// the screen and the game does not receive the key. In Korean, the IME is detached from the game
+// window except while the character name is being typed. imm32 handles and flags are passed as
+// pointers (ty_string), which puts them in the integer argument registers; the unused return
+// value is declared ty_real. No new local variable is added to the event.
+//   ImmAssociateContext(hwnd, NULL)                 detach
+//   ImmAssociateContextEx(hwnd, NULL, IACE_DEFAULT) restore (IACE_DEFAULT = 0x10)
+After("gml_Object_cursor_Step_1", "korean-ime",
+    "if (!global.GML)\n{\n    steam_update();\n}",
+    @"if (!variable_global_exists(""koImeDetached""))
+{
+    global.koImeDetached = false;
+}
+if (global.koImeDetached != (global.language == ""Korean"" && !(instance_exists(obj_menu) && obj_menu.editingName)))
+{
+    if (!variable_global_exists(""koImeOff""))
+    {
+        global.koImeOff = external_define(environment_get_variable(""SystemRoot"") + ""\\System32\\imm32.dll"", ""ImmAssociateContext"", dll_cdecl, ty_real, 2, ty_string, ty_string);
+        global.koImeOn = external_define(environment_get_variable(""SystemRoot"") + ""\\System32\\imm32.dll"", ""ImmAssociateContextEx"", dll_cdecl, ty_real, 3, ty_string, ty_string, ty_string);
+    }
+    global.koImeDetached = !global.koImeDetached;
+    if (global.koImeDetached)
+    {
+        external_call(global.koImeOff, window_handle(), ptr(0));
+    }
+    else
+    {
+        external_call(global.koImeOn, window_handle(), ptr(0), ptr(16));
+    }
+}");
+
 // ---- Images registered by 15-images.csx.
 if (Data.Sprites.ByName("spr_pop_miss_ko") == null)
     throw new ScriptException("20-korean-code: run 15-images.csx first");
