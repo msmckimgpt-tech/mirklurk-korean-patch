@@ -1,6 +1,6 @@
 # Mirklurk: Every Step Matters 한국어 패치 (비공식)
 
-Steam Windows판 **Mirklurk: Every Step Matters**의 비공식 한국어 팬 패치입니다. 지원 빌드는 `26967583`입니다.
+Steam Windows판 **Mirklurk: Every Step Matters**의 비공식 한국어 팬 패치입니다. 지원 빌드는 `27081425`입니다.
 
 **[내려받기: 릴리스 페이지](https://github.com/msmckimgpt-tech/mirklurk-korean-patch/releases)** (현재 프리뷰)
 

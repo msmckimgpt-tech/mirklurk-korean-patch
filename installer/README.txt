@@ -1,6 +1,6 @@
 Mirklurk: Every Step Matters 비공식 한국어 패치 v{VERSION} (프리뷰)
 
-지원: Steam Windows판 빌드 26967583
+지원: Steam Windows판 빌드 27081425
 
 ■ 설치
  1. 압축 파일을 통째로 풉니다. 압축 파일 안에서 바로 실행하지 마세요.

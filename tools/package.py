@@ -17,8 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 UTMT = ROOT / '.work' / 'vendor' / 'utmt-0.9.2.0'
 DIST = ROOT / 'dist'
-STEAM_BUILD = '26967583'
-ORIGINAL_SHA = '262A5D80A360E5020284AE0ECF87DC87513116E34B6EE801497FBE00EF2A0E71'
+STEAM_BUILD = '27081425'
+ORIGINAL_SHA = 'E00D1FD83D94A6724B76BA3B06E2DE1ABA0A946374B299E7538DC45E6DC0A44A'
 INI_NAMES = ['UI.ini', 'Items.ini', 'Bestiary.ini', 'Keys.ini', 'Nature.ini']
 FORBIDDEN_SUFFIXES = {'.win', '.sav', '.save'}
 FORBIDDEN_NAMES = {'mirklurk.exe', 'steam_api64.dll', 'steamworks_x64.dll', 'display_mouse_lock_x64.dll', 'steam_appid.txt'}
@@ -41,6 +41,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('original', type=Path)
     parser.add_argument('--skip-validate', action='store_true')
+    parser.add_argument('--english', type=Path, default=None,
+                        help='English INI folder of THIS build for validation. The installed game keeps the previous '
+                             "build's English INI until the game is started once, so pass a freshly generated one")
     parser.add_argument('--work', type=Path, default=ROOT / '.work' / 'package',
                         help='folder for the intermediate build (use another one while tests read the default)')
     args = parser.parse_args()
@@ -49,7 +52,10 @@ def main():
     if sha256(args.original) != ORIGINAL_SHA:
         raise SystemExit('the given data.win is not the supported original build')
     if not args.skip_validate:
-        subprocess.run([sys.executable, '-I', '-X', 'utf8', str(ROOT / 'tools' / 'validate.py'), '--quiet-warnings'], check=True)
+        command = [sys.executable, '-I', '-X', 'utf8', str(ROOT / 'tools' / 'validate.py'), '--quiet-warnings']
+        if args.english:
+            command += ['--english', str(args.english)]
+        subprocess.run(command, check=True)
 
     built = args.work.resolve() / 'data.win'
     subprocess.run([sys.executable, '-I', '-X', 'utf8', str(ROOT / 'tools' / 'build_win.py'), str(args.original),
