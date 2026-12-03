@@ -1,8 +1,12 @@
 // Korean-only behaviour. Every change is guarded by global.language == "Korean";
 // other languages produce the same results as the original code.
-// Each edit is a small anchor in the decompiled text. The anchor must occur exactly the
-// expected number of times, otherwise the whole script aborts before anything is imported.
-// See FORMAT.md for the translation value formats that these edits require.
+// Each edit is a small anchor in the decompiled text and belongs to exactly one group (groups.json).
+// Without KOPATCH_* variables every group is applied and an anchor that does not occur the expected
+// number of times aborts the whole script before anything is imported. With KOPATCH_GROUPS only the
+// requested groups are applied (and any of them failing aborts); KOPATCH_MODE=probe only checks
+// every group and reports (nothing is changed or saved). See FORMAT.md for the group rules and for
+// the translation value formats that these edits require.
+#load "support/common.csx"
 using System;
 using System.Linq;
 using System.Collections.Generic;
@@ -12,6 +16,8 @@ using UndertaleModLib.Compiler;
 using UndertaleModLib.Models;
 
 EnsureDataLoaded();
+KoInit(System.IO.Path.GetDirectoryName(ScriptPath), true);
+KoRecordGen8();
 
 const string KO = "(global.language == \"Korean\")";
 var order = new List<string>();
@@ -21,6 +27,8 @@ string Lf(string s) => s.Replace("\r\n", "\n");
 
 void Sub(string entry, string id, string find, string replacement, int count = 1)
 {
+    if (edits.Values.Any(l => l.Any(x => x.Id == id)))
+        throw new ScriptException("20-korean-code: duplicate edit id " + id);
     if (!edits.ContainsKey(entry))
     {
         edits[entry] = new List<(string Id, string Find, string Replacement, int Count)>();
@@ -335,9 +343,7 @@ if (global.koImeDetached != (global.language == ""Korean"" && !(instance_exists(
     }
 }");
 
-// ---- Images registered by 15-images.csx.
-if (Data.Sprites.ByName("spr_pop_miss_ko") == null)
-    throw new ScriptException("20-korean-code: run 15-images.csx first");
+// ---- Images registered by 15-images.csx (group images; miss-popup and flags require it).
 Sub("gml_GlobalScript_scr_ai_related", "miss-popup",
     "(sprite_height * 0.8), spr_pop_miss, ",
     "(sprite_height * 0.8), (" + KO + " ? spr_pop_miss_ko : spr_pop_miss), ");
@@ -352,47 +358,174 @@ After(MENUDRAW, "flag-row",
     "                    draw_sprite_ext(spr_flags, 9, (xPos + (7 * (S16 - S2))) - width - S16, yPos + S16 + S4, S / 2, S / 2, 0, c_white, 0.65);\n" +
     "                }");
 
-// ---- Verify every anchor first, then compile everything in one import.
+// ---- Groups. Script 20 owns every group except font (10-font.csx) and images (15-images.csx).
+var ownGroups = KoGroups.Where(g => g.Id != "font" && g.Id != "images").ToList();
+var editGroup = new Dictionary<string, string>();
+foreach (var g in ownGroups)
+    foreach (var e in g.Edits)
+    {
+        if (editGroup.ContainsKey(e))
+            throw new ScriptException($"20-korean-code: groups.json lists edit '{e}' twice");
+        editGroup[e] = g.Id;
+    }
+foreach (var name in order)
+    foreach (var e in edits[name])
+        if (!editGroup.ContainsKey(e.Id))
+            throw new ScriptException($"20-korean-code: edit '{e.Id}' belongs to no group (groups.json)");
+foreach (var g in ownGroups)
+    foreach (var e in g.Edits)
+        if (!edits.Values.Any(l => l.Any(x => x.Id == e)))
+            throw new ScriptException($"20-korean-code: group {g.Id} lists unknown edit '{e}'");
+
+// ---- Decompile every entry once.
 var context = new GlobalDecompileContext(Data);
-var results = new List<(string Entry, string Text)>();
-int total = 0;
+var originalText = new Dictionary<string, string>();
 foreach (var name in order)
 {
     var code = Data.Code.ByName(name);
-    if (code == null)
-        throw new ScriptException("20-korean-code: code entry not found: " + name);
-    string text = Lf(new DecompileContext(context, code, Data.ToolInfo.DecompilerSettings).DecompileToString());
-    if (text.Contains("\"Korean\""))
-        throw new ScriptException("20-korean-code: already patched (" + name + ")");
-    foreach (var e in edits[name])
-    {
-        int found = 0;
-        for (int at = text.IndexOf(e.Find, StringComparison.Ordinal); at >= 0; at = text.IndexOf(e.Find, at + e.Find.Length, StringComparison.Ordinal))
-            found++;
-        if (found != e.Count)
-            throw new ScriptException($"20-korean-code: anchor '{e.Id}' in {name}: expected {e.Count} occurrence(s), found {found}");
-        text = text.Replace(e.Find, e.Replacement);
-        total++;
-    }
-    results.Add((name, text));
+    if (code != null)
+        originalText[name] = Lf(new DecompileContext(context, code, Data.ToolInfo.DecompilerSettings).DecompileToString());
 }
-// ---- Remember the original instructions of every edited entry (see the splice step below).
-var originals = new Dictionary<string, Snapshot>();
-foreach (var r in results)
-    originals[r.Entry] = Take(Data.Code.ByName(r.Entry));
+var groupEntries = new Dictionary<string, List<string>>();
+foreach (var g in ownGroups)
+    groupEntries[g.Id] = order.Where(n => edits[n].Any(x => editGroup[x.Id] == g.Id)).ToList();
 
-var importGroup = new CodeImportGroup(Data);
-foreach (var r in results)
-    importGroup.QueueReplace(r.Entry, r.Text);
-importGroup.Import();
+// ---- Markers that are already in the data (the data was patched before, or the game changed).
+var foundMarkers = new List<string>();
+var groupHasMarker = new HashSet<string>();
+foreach (var g in ownGroups)
+    foreach (var m in g.Markers)
+        if (groupEntries[g.Id].Any(n => originalText.ContainsKey(n) && originalText[n].Contains(m)))
+        {
+            groupHasMarker.Add(g.Id);
+            if (!foundMarkers.Contains(m)) foundMarkers.Add(m);
+        }
+KoRecordMarkers(null, null, foundMarkers);
 
-// ---- Splice. This game enables copy-on-write arrays, and a recompile changes array owner
-// markers (setowner) and some variable references in code that was not edited. So the final
-// code reuses every original instruction (with its owner marker) wherever the recompiled
-// code has the same instruction, and takes only the added instructions from the recompile.
-foreach (var r in results)
-    Splice(Data.Code.ByName(r.Entry), originals[r.Entry]);
-Console.WriteLine($"20-korean-code: {total} edits in {results.Count} code entries");
+// ---- Check every group on its own (group order). A group that passes is applied to the working
+// texts, so that the next group is checked against what the build would see.
+var status = new Dictionary<string, string>();
+var detail = new Dictionary<string, string>();
+var work = new Dictionary<string, string>(originalText);
+foreach (var g in ownGroups)
+{
+    string st = "ok", dt = "";
+    if (!KoWanted(g.Id))
+    {
+        st = "skipped-by-request";
+    }
+    else
+    {
+        if (groupHasMarker.Contains(g.Id))
+        {
+            st = "already-patched";
+            dt = "already contains: " + string.Join(", ", g.Markers.Where(m => foundMarkers.Contains(m)));
+        }
+        if (st == "ok")
+        {
+            foreach (var r in g.Requires)
+            {
+                string why;
+                bool ok;
+                if (status.ContainsKey(r)) { ok = status[r] == "ok"; why = r + " is " + status[r]; }
+                else ok = KoDependencyOk(r, out why);
+                if (!ok) { st = "requires-failed"; dt = why; break; }
+            }
+        }
+        if (st == "ok")
+        {
+            var trial = new Dictionary<string, string>(work);
+            foreach (var name in order)
+            {
+                foreach (var e in edits[name])
+                {
+                    if (editGroup[e.Id] != g.Id) continue;
+                    if (!trial.ContainsKey(name)) { st = "resource-missing"; dt = "code entry not found: " + name; break; }
+                    string text = trial[name];
+                    int found = 0;
+                    for (int at = text.IndexOf(e.Find, StringComparison.Ordinal); at >= 0; at = text.IndexOf(e.Find, at + e.Find.Length, StringComparison.Ordinal))
+                        found++;
+                    if (found != e.Count)
+                    {
+                        st = found == 0 ? "anchor-missing" : "anchor-count";
+                        dt = $"anchor '{e.Id}' in {name}: expected {e.Count} occurrence(s), found {found}";
+                        break;
+                    }
+                    trial[name] = text.Replace(e.Find, e.Replacement);
+                }
+                if (st != "ok") break;
+            }
+            if (st == "ok") work = trial;
+        }
+    }
+    status[g.Id] = st;
+    detail[g.Id] = dt;
+    KoRecordGroup(g.Id, st, dt);
+}
+{
+    var touchedEntries = new HashSet<string>(ownGroups.Where(g => status[g.Id] == "ok").SelectMany(g => groupEntries[g.Id]));
+    var entryRows = order.Select(n => (n, originalText.ContainsKey(n) ? KoSha256(originalText[n]) : null, touchedEntries.Contains(n))).ToList();
+    KoUpdateReport(r =>
+    {
+        var arr = r["entries"] as System.Text.Json.Nodes.JsonArray ?? new System.Text.Json.Nodes.JsonArray();
+        foreach (var row in entryRows)
+        {
+            foreach (var old in arr.Where(x => (string)x["name"] == row.Item1).ToList()) arr.Remove(old);
+            arr.Add(new System.Text.Json.Nodes.JsonObject { ["name"] = row.Item1, ["origTextSha256"] = row.Item2, ["touched"] = row.Item3 });
+        }
+        r["entries"] = arr;
+    });
+}
+KoRequireBuildable(ownGroups.Select(g => g.Id), "20-korean-code");
+
+if (KoProbe())
+{
+    Console.WriteLine("20-korean-code: probe, " + ownGroups.Count(g => status[g.Id] == "ok") + " of " + ownGroups.Count + " groups can be applied (nothing changed)");
+}
+else
+{
+    // ---- Apply in file order (the checks above already passed; the counts are verified again).
+    var results = new List<(string Entry, string Text)>();
+    int total = 0;
+    foreach (var name in order)
+    {
+        string text = originalText[name];
+        int applied = 0;
+        foreach (var e in edits[name])
+        {
+            if (!KoWanted(editGroup[e.Id])) continue;
+            int found = 0;
+            for (int at = text.IndexOf(e.Find, StringComparison.Ordinal); at >= 0; at = text.IndexOf(e.Find, at + e.Find.Length, StringComparison.Ordinal))
+                found++;
+            if (found != e.Count)
+                throw new ScriptException($"20-korean-code: anchor '{e.Id}' in {name}: expected {e.Count} occurrence(s), found {found}");
+            text = text.Replace(e.Find, e.Replacement);
+            total++;
+            applied++;
+        }
+        if (applied > 0) results.Add((name, text));
+    }
+    // ---- Remember what the data looked like before the edit (selfcheck.csx compares against it).
+    KoWriteBaseline(true);
+    // ---- Remember the original instructions of every edited entry (see the splice step below).
+    var originals = new Dictionary<string, Snapshot>();
+    foreach (var r in results)
+        originals[r.Entry] = Take(Data.Code.ByName(r.Entry));
+
+    var importGroup = new CodeImportGroup(Data);
+    foreach (var r in results)
+        importGroup.QueueReplace(r.Entry, r.Text);
+    importGroup.Import();
+
+    // ---- Splice. This game enables copy-on-write arrays, and a recompile changes array owner
+    // markers (setowner) and some variable references in code that was not edited. So the final
+    // code reuses every original instruction (with its owner marker) wherever the recompiled
+    // code has the same instruction, and takes only the added instructions from the recompile.
+    foreach (var r in results)
+        Splice(Data.Code.ByName(r.Entry), originals[r.Entry]);
+    KoRecordApplied(ownGroups.Where(g => KoWanted(g.Id)).Select(g => g.Id));
+    Console.WriteLine($"20-korean-code: {total} edits in {results.Count} code entries");
+}
 
 // ---------------------------------------------------------------- splice helpers
 class Snapshot

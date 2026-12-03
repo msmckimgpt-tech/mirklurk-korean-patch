@@ -210,3 +210,86 @@
 - `Items.ini [Category] ArmorDistribute`: 전투의 방어 점수 배분 창은 **이 라벨의 폭만으로** 창 폭을 정하고, 버튼 `UI.ini [TTgen] Done`, `Random`, `Even`은 창 오른쪽에 붙는다. 라벨이 짧으면 `고르게` 버튼이 내 체력 칸을 덮는다. `폭(ArmorDistribute + ": ") ≥ 폭(Done) + 폭(Random) + 폭(Even) + 56`을 지킨다(fnt_gui 글자 폭: 한글 12, 공백 6). 현재 값은 168 ≥ 152이고 영어 원문도 168이다. 네 키 중 하나라도 바꾸면 다시 계산한다. UI 배율과는 무관하다.
 - `UI.ini [Menus] CursorMovement`, `ScrollZoom`: 게임패드 설정의 안내 상자 폭은 `CursorMovement + RightStick + 12`로 정해진다. `ScrollZoom + ": "`의 폭은 `CursorMovement`의 폭에 12를 더한 값을 넘지 않아야 한다.
 - 모든 키를 빠짐없이 넣는다. 빠진 키는 `unknown`으로 보이고, 일부 키는 게임이 파일에 `unknown`을 써 넣는다.
+
+## 11. 패치 그룹 (코드·글꼴·그림 패치의 구조)
+
+번역값 규약은 위 1~10절이다. 이 절은 `patch/*.csx`가 게임 업데이트에 견디도록 패치를 나눈 규칙이다. 그룹이 하나 빠져도 나머지는 적용되고, 어느 그룹이 빠졌는지 보고서에 남는다.
+
+### 11.1 파일
+
+| 파일 | 역할 |
+| --- | --- |
+| `patch/groups.json` | 그룹 표(아래 11.2). 편집 id와 그룹의 유일한 대응표다. |
+| `patch/10-font.csx` | 그룹 `font` (글꼴 글리프, 텍스처 페이지) |
+| `patch/15-images.csx` | 그룹 `images` (빗나감 그림, 태극기 프레임) |
+| `patch/20-korean-code.csx` | 나머지 모든 그룹의 코드 편집(`Sub`/`After`/`Choose` 호출) |
+| `patch/support/common.csx` | 세 스크립트와 아래 두 스크립트가 `#load`로 함께 쓰는 도우미(환경변수, 보고서) |
+| `patch/support/extract-english.csx` | data.win에서 영어 INI 5개를 재현 (11.6) |
+| `patch/support/selfcheck.csx` | 패치된 파일을 다시 읽어 검사 (11.5) |
+
+`build_win.py`는 `patch/` 바로 아래의 `*.csx`만 이름순으로 적용한다. `support/` 아래 파일은 패치 스크립트가 아니다.
+
+### 11.2 groups.json
+
+```json
+{"schema": 1, "groups": [
+  {"id": "...", "tier": "required|important|optional", "requires": ["다른 그룹 id"],
+   "edits": ["편집 id", "..."], "markers": ["패치된 코드에만 있는 문자열"],
+   "descKo": "한 줄 설명", "impactKo": "건너뛸 때 증상 한 줄"}
+]}
+```
+
+- 배열 순서가 검사 순서다. `requires`에 쓴 그룹은 앞에 있어야 한다.
+- `tier`: `required`(font, keytoken)는 하나라도 못 쓰면 설치하지 않는다. `important`(ime, map-font)는 사용자 동의를 받고 건너뛸 수 있다. `optional`은 보고서에만 남긴다. 필수 그룹을 뺀 `KOPATCH_GROUPS` 요청은 빌드가 거부한다.
+- `edits`: 20-korean-code.csx의 `Sub`/`After`/`Choose` 첫 줄 인자(편집 id). 모든 편집은 정확히 한 그룹에 속해야 하고, 그룹이 적은 편집 id는 모두 스크립트에 있어야 한다(어긋나면 스크립트가 시작하지 않는다). `font`와 `images`는 스크립트 전체가 한 편집(`font-atlas`, `images-register`)이다.
+- `markers`: 이 그룹이 넣은 코드에만 있고 원본에는 없는 디컴파일 텍스트 조각. 변수 이름(`koHead`)이나 한국어 문자열처럼 게임이 우연히 쓸 수 없는 것을 고른다. `"Korean"` 같은 흔한 문자열은 공식 한국어가 생기면 거짓 양성이 되므로 쓰지 않는다. 입력 데이터에 하나라도 있으면 그 그룹은 `already-patched`, 패치 뒤에는 모두 있어야 하고(`selfcheck`), 적용하지 않은 그룹의 표식은 없어야 한다. 코드를 바꾸지 않는 그룹(`font`, `images`)은 비워 둔다(글리프 수, 스프라이트로 검사).
+
+### 11.3 환경변수
+
+UndertaleModCli 프로세스에 넘긴다. 하나도 없으면 전체 그룹을 적용하고 하나라도 실패하면 중단하며, 결과는 그룹 도입 전과 바이트 단위로 같다.
+
+| 변수 | 값 |
+| --- | --- |
+| `KOPATCH_MODE` | `build`(기본) 또는 `probe`. probe는 아무것도 바꾸지 않고(`-o` 없이 실행) 모든 그룹의 검사 결과만 보고서에 쓴다. |
+| `KOPATCH_GROUPS` | 적용할 그룹 id 쉼표 목록(없으면 전체). 요청한 그룹이 하나라도 적용 불가(앵커 어긋남, 이미 패치됨, 의존 그룹 없음 등)이거나 필수 그룹이 빠졌으면 출력 없이 중단한다. 요청하지 않은 그룹은 `skipped-by-request`. |
+| `KOPATCH_REPORT` | JSON 보고서 경로. 한 UndertaleModCli 실행 안에서 패치 스크립트 중 처음 도는 것이 보고서를 새로 시작하고 `<경로>.baseline.json`(selfcheck가 쓰는 변경 전 지문)을 만든다. 같은 경로를 쓰는 다음 실행도 새로 시작하므로 이전 결과를 남기려면 복사한다. |
+| `KOPATCH_OUT` | extract-english.csx의 출력 폴더. |
+| `KOPATCH_EXPECT_GROUPS` | selfcheck가 기대하는 그룹(없으면 보고서의 `applied`). |
+
+### 11.4 보고서
+
+```json
+{"schema": 1, "mode": "build|probe",
+ "gen8": {"name": "Murkmire", "bytecode": 17, "gm": "2024.2.0.0"},
+ "groups": [{"id": "...", "status": "...", "detail": "..."}],
+ "entries": [{"name": "코드 항목", "origTextSha256": "원본 디컴파일 텍스트(LF, UTF-8)의 SHA-256", "touched": true}],
+ "markers": {"hangulGlyphs": false, "missKo": false, "codeMarkers": []},
+ "applied": ["적용한 그룹 id (build 모드만)"],
+ "stats": {"fontGlyphsBefore": 161, "fontGlyphsAdded": 11275},
+ "extractionComplete": true, "extractionReasons": [], "english": {},
+ "selfcheck": {"ok": true, "failures": [], "checks": 1408}}
+```
+
+- `status`: `ok`, `anchor-missing`(앵커가 0번 나옴), `anchor-count`(예상과 다른 횟수), `already-patched`(표식이나 한글 글리프, 한국어 스프라이트가 이미 있음), `resource-missing`(코드 항목, 스프라이트, 에셋 파일이 없음), `requires-failed`(의존 그룹이 `ok`가 아님), `skipped-by-request`.
+- `markers`는 스크립트가 읽은 **입력** 데이터의 상태다(패치 전). 깨끗한 원본은 모두 false/빈 목록이다. `entries`는 20-korean-code.csx가 다루는 코드 항목이며 `touched`는 적용되는(또는 probe에서 적용될) 그룹이 건드리는 항목이다.
+- 영어 원문 자체는 보고서에 들어가지 않는다(키 수와 해시뿐).
+
+### 11.5 검사 도구
+
+- `python -I -X utf8 tools/build_win.py 원본 출력 [--groups a,b] [--report 경로] [--selfcheck]` 와 `... 원본 --probe [--report 경로]`.
+- `tools/groups_matrix.py`: 그룹을 하나씩 뺀 빌드(의존 그룹 자동 제외)와 거부돼야 하는 요청, 앵커를 일부러 깬 변형 data.win 의 probe, selfcheck 대조군을 돌린다. 결과 표는 `.work/a1/matrix/matrix.md`.
+- `tools/check_extractor.py`: 영어 INI 추출이 게임이 부팅 때 쓴 파일과 같은지, 불완전을 알리는지 검사한다.
+- selfcheck가 확인하는 것: 파일이 다시 읽힘, `font`면 한글 11,172자와 추가 글리프 수, `images`면 `spr_pop_miss_ko` 21프레임과 `spr_flags` 10프레임, 적용한 그룹의 표식이 모두 있고 적용하지 않은 그룹의 표식은 없음, 선언한 코드 항목 밖은 명령어 수와 어셈블리 해시가 그대로이고 선언한 항목은 바뀜, 리소스 목록 크기가 적용한 그룹으로 설명됨.
+
+### 11.6 영어 INI 추출
+
+`extract-english.csx`는 `gml_Room_rm_int_Create`의 바이트코드를 작은 스택 기계로 실행해 `Languages/English`의 5개 파일을 만든다. 형식은 게임이 쓰는 그대로다(CRLF, `키="값"`, 섹션 사이 빈 줄 없음, 같은 키를 다시 쓰면 제자리에서 덮어씀, 파일 끝도 CRLF). 해석하지 못한 `ini_write_string`(값이 상수가 아닌 것), 분기·반복 안의 쓰기, 알 수 없는 `ini_open`, 다른 코드의 영어 INI 경로, 비어 있는 필수 파일이 하나라도 있으면 보고서에 `extractionComplete: false`와 사유를 쓰고 로그에 `KOPATCH-ENGLISH complete=false`를 찍는다(해석한 키만 파일에 쓴다). 추출 결과는 첫 부팅 때 게임이 만드는 파일이다. 게임이 이전 빌드의 영어 INI 위에 쓰면 새 키가 섹션 끝에 붙어 순서만 다를 수 있다.
+
+### 11.7 새 그룹을 추가하는 방법
+
+1. 20-korean-code.csx에 `Sub`/`After`/`Choose`를 추가한다. 편집 id는 모든 편집에서 유일해야 한다. 앵커는 **원본** 텍스트에서 찾는다. 다른 그룹이 넣은 코드 안의 문자열에 기대면 그 그룹을 `requires`에 적는다.
+2. 같이 있어야 동작하는 편집(앞 편집이 선언한 변수를 뒤 편집이 읽는 경우, 한 값을 여러 곳에서 같은 방식으로 바꿔야 어긋나지 않는 경우)은 한 그룹에 둔다. 한 그룹은 전부 적용되거나 전혀 적용되지 않는다.
+3. 이 그룹이 넣은 코드에만 있는 표식 문자열을 고른다. 이벤트 루트 코드에 새 지역 변수를 만들지 않는다(기존 규칙). 표식은 패치된 파일을 디컴파일한 결과에 그대로 있어야 한다(`.work`에 디컴파일해 확인).
+4. `patch/groups.json`에 그룹을 추가한다(`tier`는 보통 `optional`; 한국어가 깨지는 것은 `important` 이상).
+5. `python -I -X utf8 tools/build_win.py <원본> <출력> --check-deterministic --selfcheck` 가 전체 그룹으로 성공하고, `tools/groups_matrix.py` 의 그룹 하나 빼기 빌드와 변형 시험이 모두 통과하는지 확인한다. 그룹을 건너뛴 패치는 검증된 조합이 아니다. 설치기는 이를 `unverified`로 다룬다.
+6. 그룹을 추가하거나 바꾸면 결과 해시가 달라지므로 릴리스 문서의 패치 결과 해시와 번들 `manifest`를 다시 만든다.

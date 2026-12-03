@@ -16,6 +16,15 @@
 - 커뮤니티 검증 위임(`docs/handoff/user-checks.md`)은 게시글 본문에 쓰지 않는다.
 - 게시글 교체: 승인 후 제작 완료(`promo/post2/`).
 
+## 설치기 유연화 (2026-12-02, 브랜치 feature/flexible-installer, 미통합)
+
+- 목표: 게임 업데이트로 data.win이 바뀌어도 설치기가 읽기 전용 검사 후 호환되면 확인을 받아 설치한다(설계 `.work/research-d/design.md` 1~3절). 결정 근거와 되돌리는 방법은 `docs/DECISIONS.md` 2026-12-02 절.
+- 변경: `installer/patcher.ps1`(A/B/C/D 판정, 그룹 선택, 영어 추출 병합, 산출물 자체 검사, 상태 v2), `tools/package.py`(영어 추출, entryFingerprints, translationExact, groups.json과 support 동봉), 시험 도구 `tools/make-variants.py`, `tools/check_merge.py`, `tools/test-installer.ps1` 확장, 문서(README, installer/README.txt, SERVICE-RELEASE-POLICY).
+- 검증된 것: 두 검증 빌드의 패치 결과 해시가 그대로(`8FCA9F99...`, `DBFE50DB...`), 호환 변형 B 설치가 build_win.py와 같은 바이트, 설치기 시험(`tools/test-installer.ps1`) 결과는 `.work/b1/itest*.log`.
+- 검증되지 않은 것: B로 설치한 파일의 실제 게임 실행 화면, 번역 일치율 90% 기준의 적정성(근거 자료 없음), 실제 미래 업데이트에서의 앵커 일치 여부. 이 브랜치로 만든 dist 패키지는 시험 빌드이며 릴리스·게시하지 않았다.
+- 다음: 시험 결과를 확인하고 통합 전에 `package.py` 재실행으로 dist에 최종 patcher를 반영한다. 게시는 별도 릴리스 절차(SERVICE-RELEASE-POLICY)를 따른다.
+- 독립 검증 결함 수정(2026-12-03, 같은 브랜치): 롤백이 설치 도중 바뀐 data.win을 옛 백업으로 덮어쓰던 문제, 게임·패키지 폴더 경로의 `[ ]`로 빌드가 실패하던 문제(`Start-Process` 제거), 중요 그룹 이중 확인, 번들 `UI.ini`의 `Deconstruct` 키 순서, 큰따옴표 값 키 하나 때문에 설치가 거부되던 문제, Settings.ini Language 줄 편집, 변경 직전 잠금, 롤백 후 백업·안내·status·복구·보고서의 부정확한 문구. 결정과 되돌리는 방법은 `docs/DECISIONS.md` 2026-12-03 절, 회귀 시험은 `tools/test-installer.ps1`의 [D1]~[D9](`-Only defects`로 단독 실행). 동의 직전에 다른 실행이 data.win을 바꾸는 경로(잠금 뒤 재확인)와 읽기 전용 게임 폴더의 실제 ACL 시험은 하지 못했다. 큰따옴표 값 키를 뺀 설치의 실제 게임 화면(`unknown` 표시 여부)은 확인하지 못했다.
+
 ## v0.9.4 (치명 결함 수정)
 
 - v0.9.2와 v0.9.3은 한국어로 플레이 중 메뉴(Esc)나 사망 화면을 열면 종료됐다(`obj_menu.editingName` 미정의). 사용자가 발견했다. v0.9.4에서 수정, 재현 후 확인, 설치본 적용 완료. 이전 릴리스 설명에는 경고와 v0.9.4 링크를 달았다. 패치 결과 SHA-256 `8FCCCAD2F69CDE1FD1152D7C2021F49E6B12777C140254885198CAD4A0C32F49`.
@@ -59,7 +68,8 @@
 
 - 번역 원본은 `translation/ko/*.ini`다(작업용 JSON은 더 쓰지 않는다). 규칙은 `patch/FORMAT.md` > `translation/STYLE.md`, `GLOSSARY.md`.
 - 릴리스 절차와 필수 검사는 `docs/SERVICE-RELEASE-POLICY.md`. 사람 확인 항목은 `docs/handoff/user-checks.md`.
-- 결과 해시가 바뀌는 릴리스를 낼 때는 이전 결과 해시를 `installer/previous-builds.json`에 둔다.
+- 결과 해시가 바뀌는 릴리스를 낼 때는 이전 결과 해시를 `installer/previous-builds.json`의 해당 빌드(`builds[].previousPatchedSha256`)에 둔다.
+- 설치기(v0.9.7 안전 기반): 패키지는 검증 빌드 둘(26967583, 27081425)을 `manifest.json builds[]`에 담고(`package.py --build <번호> <data.win> <영어 INI 폴더>`를 빌드마다 반복), 설치기는 백업·복구를 상태 파일(state v2)의 실제 해시로 검증한다. 알 수 없는 data.win은 종료 코드 2로 변경 없이 멈춘다. 종단 시험은 `tools/test-installer.ps1 -OldGame -NewBuild -Zip -PreviousZip -Work`.
 - 커밋은 GitHub noreply 주소를 쓴다. 영어 원문의 이름 목록을 문서에 싣지 않는다(공개 전에 한 번 정리한 적이 있다).
 
 ## 알아 둘 함정

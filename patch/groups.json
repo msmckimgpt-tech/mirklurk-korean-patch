@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "groups": [
+    {
+      "id": "font",
+      "tier": "required",
+      "requires": [],
+      "edits": ["font-atlas"],
+      "markers": [],
+      "descKo": "한글 글꼴(글리프 11,172자)과 글꼴 텍스처 페이지",
+      "impactKo": "한국어를 고르면 글자가 모두 빈 칸이나 네모로 보입니다."
+    },
+    {
+      "id": "keytoken",
+      "tier": "required",
+      "requires": ["font"],
+      "edits": ["keytoken"],
+      "markers": ["koInsert"],
+      "descKo": "키 이름 표시와 조사 자동 선택",
+      "impactKo": "도움말의 키 이름 뒤 조사 표기가 그대로 보이고 띄어쓰기가 어긋납니다."
+    },
+    {
+      "id": "ime",
+      "tier": "important",
+      "requires": [],
+      "edits": ["korean-ime"],
+      "markers": ["koImeDetached"],
+      "descKo": "한글 입력기 보정",
+      "impactKo": "한글 입력 상태에서 게임 키가 먹지 않을 수 있습니다. 영문 입력 상태로 플레이하세요."
+    },
+    {
+      "id": "map-font",
+      "tier": "important",
+      "requires": ["font"],
+      "edits": ["map-font"],
+      "markers": ["global.language == \"Russian\" || global.language == \"Korean\""],
+      "descKo": "지도 지명 글꼴",
+      "impactKo": "지도에 그려지는 지명이 빈 글자로 보입니다."
+    },
+    {
+      "id": "images",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["images-register"],
+      "markers": [],
+      "descKo": "한국어용 그림(빗나감 팝업, 태극기) 등록",
+      "impactKo": "빗나감 그림과 태극기가 없습니다."
+    },
+    {
+      "id": "miss-popup",
+      "tier": "optional",
+      "requires": ["images"],
+      "edits": ["miss-popup"],
+      "markers": ["spr_pop_miss_ko"],
+      "descKo": "한국어 빗나감 팝업 그림",
+      "impactKo": "빗나감 팝업이 영어 그림으로 보입니다."
+    },
+    {
+      "id": "flags",
+      "tier": "optional",
+      "requires": ["images"],
+      "edits": ["flag-submenu", "flag-row"],
+      "markers": ["flagpic = 9;", "draw_sprite_ext(spr_flags, 9,"],
+      "descKo": "언어 메뉴의 태극기",
+      "impactKo": "언어 메뉴에 태극기가 보이지 않습니다."
+    },
+    {
+      "id": "dialogue",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["dialogue-return", "dialogue-capture", "dialogue-height"],
+      "markers": ["koTextEnd", "koDrawnText", "koFitKey"],
+      "descKo": "NPC 대화창 높이와 위치 보정",
+      "impactKo": "NPC 대화창 높이가 어긋나 답변 단추에 글이 가려지거나 창이 화면 밖으로 나갈 수 있습니다."
+    },
+    {
+      "id": "itemused",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["itemused-build", "itemused-stack"],
+      "markers": ["koHead"],
+      "descKo": "아이템 사용 팝업의 어순",
+      "impactKo": "아이템 사용 팝업이 영어 어순으로 보입니다."
+    },
+    {
+      "id": "ingredient",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["ingredient-build", "ingredient-draw"],
+      "markers": ["koCountLast"],
+      "descKo": "제작 재료 줄의 어순과 색",
+      "impactKo": "제작 재료 줄의 어순과 색이 영어 방식으로 보입니다."
+    },
+    {
+      "id": "word-order",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["gauge-perturn", "sick-perturn", "regen-perturn", "swim-perturn", "stash-durloss", "stash-losschance"],
+      "markers": ["stS = UI.perturnString + \" \";"],
+      "descKo": "턴당, 하루당 표시의 어순",
+      "impactKo": "턴당, 하루당 표시가 영어 어순으로 보입니다."
+    },
+    {
+      "id": "turn-till",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["turn-till"],
+      "markers": ["UI.daytimeString[goalPos] + UI.turnTilString"],
+      "descKo": "시각까지 남은 턴 표시",
+      "impactKo": "남은 턴 표시의 단어 순서가 어긋납니다."
+    },
+    {
+      "id": "wetness",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["wetness"],
+      "markers": ["(wetString + \" \" + string(wetHere * 100)"],
+      "descKo": "젖음 표시의 어순",
+      "impactKo": "젖음 표시가 영어 어순으로 보입니다."
+    },
+    {
+      "id": "units",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["light-radius", "range", "burntime", "companion-turns", "station-turns", "beast-tiles", "beast-melee-tiles"],
+      "markers": ["((global.language == \"Korean\") ? \"\" : \" \")"],
+      "descKo": "숫자와 단위 사이 공백 제거",
+      "impactKo": "칸, 턴 같은 단위가 숫자와 띄어져 보입니다."
+    },
+    {
+      "id": "hardcoded",
+      "tier": "optional",
+      "requires": ["font"],
+      "edits": ["tutorial-seconds", "saving", "updating-tiles", "alpha", "vkey-enter", "vkey-caps"],
+      "markers": ["\"저장 중.. \"", "\"타일 갱신 중.. \"", "\"불투명도: \"", "\"대/소\"", "\"확인\" : \"enter\"", "\"초\" : \"s\""],
+      "descKo": "코드에 들어 있는 영어 낱말(저장 중, 불투명도, 가상 키보드 등)",
+      "impactKo": "저장 중 안내 같은 몇몇 낱말이 영어로 남습니다."
+    },
+    {
+      "id": "quickkey",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["quickkey"],
+      "markers": ["? \": [\" : \" :[\")"],
+      "descKo": "지도 단축키 안내의 콜론 모양",
+      "impactKo": "단축키 안내의 콜론 모양이 영어식입니다."
+    },
+    {
+      "id": "mouse-side2",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["mouse-side2"],
+      "markers": ["MBside2String = textf_get_text(\"Keys.ini\", \"Keys\", \"MouseSide2\")"],
+      "descKo": "마우스 사이드 버튼 2 이름 오류 수정",
+      "impactKo": "사이드 버튼 2의 이름이 버튼 1로 보입니다."
+    },
+    {
+      "id": "readtime",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["readtime"],
+      "markers": ["var koCount = 0;"],
+      "descKo": "팝업 표시 시간을 글자 수로 계산",
+      "impactKo": "긴 팝업이 읽기도 전에 사라질 수 있습니다."
+    },
+    {
+      "id": "spacing",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["sepsize"],
+      "markers": ["font_get_size(global.fontMain) + (global.SCALE * 1.5), 13)"],
+      "descKo": "줄 간격 보정",
+      "impactKo": "줄 간격이 빽빽해 보입니다."
+    },
+    {
+      "id": "helpbox",
+      "tier": "optional",
+      "requires": [],
+      "edits": ["helpbox-lift"],
+      "markers": ["S <= 3) ? 11 : 3)"],
+      "descKo": "오른쪽 아래 도움말 상자 위치",
+      "impactKo": "도움말 상자의 마지막 줄이 아래 막대에 가려질 수 있습니다."
+    }
+  ]
+}

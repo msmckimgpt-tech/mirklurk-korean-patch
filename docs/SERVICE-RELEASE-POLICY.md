@@ -7,8 +7,10 @@
 | 검사 | 명령 | 합격 |
 | --- | --- | --- |
 | 번역 정적 검사 | `python -I -X utf8 tools/validate.py` | 에러 0. 경고는 이유를 확인 |
-| 빌드와 결정성, 패키지 | `python -I -X utf8 tools/package.py "<게임 폴더>\data.win"` | 두 번 빌드한 SHA-256 일치 |
-| 설치기 종단 시험 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\test-installer.ps1 -OriginalGame "<게임 폴더>" -Zip dist\<zip> -Work <빈 폴더>` | 실패 0 |
+| 빌드와 결정성, 패키지 | `python -I -X utf8 tools/package.py --build <빌드 번호> "<원본 data.win>" ["<게임이 쓴 영어 INI 폴더>"] --expect-patched <빌드 번호>=<기대 SHA-256>` (검증 빌드마다 `--build`를 반복) | 빌드마다 두 번 빌드한 SHA-256 일치와 기대값 일치, 모든 그룹 적용 가능, 영어 추출 완전, 번역 검사 에러 0, 패키지에 게임 파일과 영어 INI 없음. 영어 INI 폴더를 주면 추출 결과와 바이트 비교한다(게임이 이전 파일 위에 쓴 폴더는 새 키의 위치가 달라 쓰지 않는다) |
+| 패치 그룹과 영어 추출 | `python -I -X utf8 tools/groups_matrix.py` , `python -I -X utf8 tools/check_extractor.py` | 그룹 하나씩 빼기와 앵커 파손 변형이 모두 기대대로, 영어 추출이 게임이 쓴 파일과 같고 불완전을 알림 |
+| 시험용 변형 파일 | `python -I -X utf8 tools/make-variants.py --new-win "<새 빌드 data.win>" --patched-win "<build_win.py로 패치한 새 빌드>" --out <폴더>` | 호환 변형, 영어 문장 변경, 새 키, 삭제 키, 선택·중요·필수 앵커 파손, 추출 불완전, 한글 흔적, 잘린 파일, 텍스트 파일이 만들어지고 영어가 추출됨 |
+| 설치기 종단 시험 | `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\test-installer.ps1 -OldGame "<이전 빌드 폴더>" -NewBuild "<새 빌드 폴더(data.win, Mirklurk.exe)>" -OldEnglish "<이전 빌드의 영어 INI 폴더>" -Zip dist\<zip> -PreviousZip <직전 게시 zip> -Variants <위 변형 폴더> -PatchedNew <패치한 새 빌드> -Work <빈 폴더>` | 실패 0. 두 빌드의 설치·복구 왕복, 업데이트 직후 상태(복구는 data.win 불변, 설치는 백업 교체, 상태 표시는 낡은 기록을 알림), 다른 빌드의 백업은 복원 거부, 확인되지 않은 파일은 동의 없이 변경 없음(종료 코드 3·4), 호환 불가는 변경 없이 종료 코드 2, 동의한 설치의 그룹 선택·번역 병합·상태 기록·복구 왕복·크래시 복구·롤백, 산출물 자체 검사 실패 시 교체 없음, 실행 중 게임 감지(경로 기준), 빌드 실패 롤백을 포함. 리뷰 결함 회귀 시험 [D1]~[D9](설치 도중 바뀐 data.win을 롤백이 덮어쓰지 않음, `[ ]` 경로 설치·복구, 중요 그룹 이중 확인, 큰따옴표 값 키 단독 제외, Settings.ini Language 줄 편집, 변경 직전 잠금, 실패 시 새 백업 정리, 상태·복구·보고서 안내)는 `-Only defects`로 따로 돌릴 수 있다 |
 | 코드 패치 변경 시 | 패치본을 다시 디컴파일하고 원본과 어셈블리 비교 | 의도한 차이만 |
 | 실행 확인 | 게임 **복사본**에서 변경과 관련된 화면 확인 | 크래시, 깨진 글자, 진행 불가 0 |
 | 코드 패치 변경 시 기본 화면 | 한국어로 **월드에 들어가** 일시정지 메뉴, 사망 메뉴, 메인 메뉴 복귀, 캐릭터 생성의 이름 입력, 주요 창(소지품, 제작, 대화, 도감, 지도)을 연다 | 크래시 0 |
@@ -28,12 +30,26 @@
 
 - 엔딩까지 모든 화면을 사람이 확인하기 전까지는 프리뷰(0.x)로 게시하고 미확인 범위를 적는다.
 - 게시한 태그와 첨부 파일은 덮어쓰지 않는다. 고치면 버전을 올린다.
-- 새 버전의 결과 해시가 달라지면 이전 버전의 결과 해시를 `installer/previous-builds.json`에 추가해, 기존 사용자가 바로 업데이트할 수 있게 한다.
+- 새 버전의 결과 해시가 달라지면 이전 버전의 결과 해시를 `installer/previous-builds.json`의 해당 빌드(`builds[].previousPatchedSha256`)에 추가해, 기존 사용자가 바로 업데이트할 수 있게 한다.
 - GPL 의무: UndertaleModTool을 동봉한 릴리스에는 같은 버전의 소스 묶음을 함께 첨부한다.
 
 ## 게임 업데이트 대응
 
-원본 `data.win` 해시가 바뀌면 설치기는 멈춘다. `translation/source-hashes.json`과 새 영어 원문을 비교해 바뀐 항목을 찾고, 코드 패치의 앵커와 어셈블리를 다시 확인한 뒤 새 버전을 낸다.
+설치기는 `data.win`의 해시를 패키지의 검증 빌드(`manifest.json`의 `builds[]`)와 비교한다.
+
+- 검증 빌드(A): 지금까지처럼 전체 그룹으로 만들고, 결과가 기록된 `patchedSha256`과 같아야 한다.
+- 알 수 없는 해시: 설치기가 읽기 전용으로 호환성을 검사한다(UndertaleModCli `load`, `-o` 없음, 약 15초). 호환 가능하면(B) 사용자가 파일 지문 앞 4글자를 입력(자동 실행은 `-AcceptUnverified`)해야 설치한다. 일부 그룹만 적용되는 경우 건너뛰는 기능과 증상을 보이며, 중요 그룹(`ime`, `map-font`)이 빠지면 `-AcceptDegraded`가 더 필요하다. 필수 그룹(`font`, `keytoken`) 실패, 해석 불가, 다른 한글 패치 흔적, 영어 추출 불가, 번역 일치율 90% 미만(근거 없는 시작값)은 호환 불가(D)로 변경 없이 종료 코드 2.
+- 중요 그룹이 빠지는 설치는 대화형에서 지문 입력 뒤 "예"를 한 번 더 받는다(자동 실행은 `-AcceptDegraded`). 설치 실패 롤백은 data.win이 원본이거나 이번 실행이 만든 파일일 때만 백업을 덮어쓰고, 이번 실행이 만든 백업 복사본은 지운다.
+- B로 설치한 파일은 `state.json`의 `trust: unverified`로 기록되고, 같은 패키지에서는 재설치가 새 동의를 요구하지 않는다. 패키지 버전이 바뀌면 백업(원본)에서 다시 만들며 새 동의를 받는다.
+
+개발자의 대응은 이제 **번역 보강과 검증**이다. 설치기가 호환 가능한 업데이트를 영어로 채워 설치해 주므로 급하게 새 빌드를 낼 필요는 줄었지만, B는 어셈블리 비교나 화면 실행 검증을 거친 조합이 아니다.
+
+1. 새 빌드의 원본을 받아 `tools/package.py --build`(영어 INI 폴더 인자는 생략 가능)로 영어를 추출하고 `translation/source-hashes.json`과 비교한다(`tools/validate.py --english <추출 폴더>`). 신규·바뀐 문장을 번역하고 해시 파일을 다시 만든다.
+2. `tools/groups_matrix.py`로 그룹 앵커가 통과하는지, 바뀐 코드 항목(`manifest`의 `entryFingerprints`와 다른 항목)에 대해 어셈블리 비교와 격리 실행 확인을 한다.
+3. 새 빌드를 `package.py --build`에 추가해 검증 빌드로 올리고 새 버전을 낸다. 지원하던 빌드는 특별한 이유가 없으면 목록에 남겨 둔다(`translationExact`가 false인 빌드는 번역이 더 새로운 영어를 기준으로 한다는 표시이며, 설치기가 그 빌드의 영어와 합쳐 설치한다).
+4. 게임 업데이트 직후 사용자의 상태(한글 깨짐, 낡은 기록과 백업)는 README와 릴리스 설명에서 안내한다. `원본 복구.bat`은 새 data.win을 덮어쓰지 않는다.
+
+미검증 범위: B 설치의 실제 게임 화면은 이 정책의 필수 검사에 들어 있지 않다. 사용자 보고가 오면 위 절차로 검증 빌드로 올린다.
 
 ## 복귀
 
