@@ -7,8 +7,13 @@
 #   -OldEnglish "<English INI folder of the previous build (the files the game wrote)>" `
 #   -Zip dist\mirklurk-korean-patch-vX.zip -Work <empty work folder> [-PreviousZip <published older package>] `
 #   [-Variants <folder made by tools\make-variants.py>] [-PatchedNew <the newer build patched by tools\build_win.py>]
+#   [-ExactBuild <folder with data.win and Mirklurk.exe of the build whose English the bundled translation matches exactly;
+#                 default: .work\game-<id of the manifest build with translationExact>>]
+#   [-NewEnglish <English INI folder of the -NewBuild as extracted from its data.win; default: .work\final-pkg\<id>\probe\English>]
 #
-# The package must list both builds (manifest builds[]). -PreviousZip is the last published package,
+# Three builds are tested: the older one (-OldGame) and the newer one (-NewBuild) get a merged translation (the bundle is
+# newer than their English text), the exact one (-ExactBuild) gets the bundled bytes. Expected merges are computed independently.
+# The package must list all three builds (manifest builds[]). -PreviousZip is the last published package,
 # which only knows the older build; it is used to reproduce the state after a game update.
 # -Variants enables the tests of data.win files the package has not verified (compatibility check,
 # confirmation, partial groups, translation merge, refusals) and the regression tests of the review defects ([D1]-[D9]).
@@ -22,6 +27,8 @@ param(
     [string]$PreviousZip,
     [string]$Variants,
     [string]$PatchedNew,
+    [string]$ExactBuild,
+    [string]$NewEnglish,
     [ValidateSet('', 'defects')][string]$Only = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -83,7 +90,12 @@ function Test-SameFiles([string]$dirA, [string]$dirB) {
 
 # The two builds, matched to the package's list by the hash of the given original files.
 $builds = @{}
-foreach ($pair in @(@('old', $OldGame), @('new', $NewBuild))) {
+if (-not $ExactBuild) {
+    $exactEntry = @($manifest.builds | Where-Object { $_.translationExact })
+    if ($exactEntry.Count -ne 1) { throw 'the manifest must mark exactly one build as translationExact (or give -ExactBuild)' }
+    $ExactBuild = Join-Path $repo ('.work\game-' + $exactEntry[0].steamBuildId)
+}
+foreach ($pair in @(@('old', $OldGame), @('new', $NewBuild), @('exact', $ExactBuild))) {
     $src = (Join-Path (Resolve-Path -LiteralPath $pair[1]).ProviderPath 'data.win')
     $exe = (Join-Path (Resolve-Path -LiteralPath $pair[1]).ProviderPath 'Mirklurk.exe')
     $sha = Sha $src
@@ -91,19 +103,27 @@ foreach ($pair in @(@('old', $OldGame), @('new', $NewBuild))) {
     Check "$($pair[0]) build input is listed in the package" ($entry.Count -eq 1)
     $builds[$pair[0]] = @{ Key = $pair[0]; Src = $src; Exe = $exe; Orig = $sha; Patched = $entry[0].patchedSha256; Id = $entry[0].steamBuildId; ExeSha = $entry[0].exeSha256; Exact = [bool]$entry[0].translationExact }
 }
-Check 'package lists exactly two builds' (@($manifest.builds).Count -eq 2)
-Check 'exe hashes recorded for both builds' (($builds.old.ExeSha -eq (Sha $builds.old.Exe)) -and ($builds.new.ExeSha -eq (Sha $builds.new.Exe)))
-Check 'manifest records fingerprints of the 11 patched code entries and the GEN8 identity for both builds' (
-    (@($manifest.builds | Where-Object { @($_.entryFingerprints.PSObject.Properties).Count -eq 11 -and $_.gen8.name -eq 'Murkmire' }).Count -eq 2))
+Check 'package lists exactly three builds' (@($manifest.builds).Count -eq 3)
+Check 'exe hashes recorded for all three builds' (($builds.old.ExeSha -eq (Sha $builds.old.Exe)) -and ($builds.new.ExeSha -eq (Sha $builds.new.Exe)) -and ($builds.exact.ExeSha -eq (Sha $builds.exact.Exe)))
+Check 'manifest records fingerprints of the 11 patched code entries and the GEN8 identity for all three builds' (
+    (@($manifest.builds | Where-Object { @($_.entryFingerprints.PSObject.Properties).Count -eq 11 -and $_.gen8.name -eq 'Murkmire' }).Count -eq 3))
 Check 'package carries groups.json and the support scripts' (
     (Test-Path -LiteralPath (Join-Path $pkg 'patch\groups.json')) -and (Test-Path -LiteralPath (Join-Path $pkg 'patch\support\common.csx')) -and
     (Test-Path -LiteralPath (Join-Path $pkg 'patch\support\extract-english.csx')) -and (Test-Path -LiteralPath (Join-Path $pkg 'patch\support\selfcheck.csx')) -and
     (Test-Path -LiteralPath (Join-Path $pkg 'translation\source-hashes.json')))
 Check 'package holds no English INI files' (-not (Test-Path -LiteralPath (Join-Path $pkg 'payload\English')) -and @(Get-ChildItem -LiteralPath $pkg -Recurse -Filter 'English*' -ErrorAction SilentlyContinue).Count -eq 0)
-$builds.new.Korean = $payload
+$builds.exact.Korean = $payload
 $oldExpected = Get-Expected 'old-build' $OldEnglish
 $builds.old.Korean = $oldExpected.Dir
-Check 'the older build needs a merge (bundled translation is newer), the newer one does not' ((-not $builds.old.Exact) -and $builds.new.Exact)
+if (-not $NewEnglish) { $NewEnglish = Join-Path $repo (".work\final-pkg\$($builds.new.Id)\probe\English") }
+if (-not (Test-Path -LiteralPath $NewEnglish)) { throw "English files of the newer build not found: $NewEnglish" }
+$newExpected = Get-Expected 'new-build' $NewEnglish
+$builds.new.Korean = $newExpected.Dir
+Check 'the older and the newer build need a merge (bundled translation is newer), only the exact build does not' ((-not $builds.old.Exact) -and (-not $builds.new.Exact) -and $builds.exact.Exact)
+# The manifest's translationExact must agree with the independent merge: exact means nothing is new, removed, changed or left in English.
+function Test-CountsExact($c) { return ($c.new -eq 0 -and $c.removed -eq 0 -and $c.kept -eq 0 -and $c.english -eq 0 -and $c.unwritable -eq 0 -and $c.translated -eq $c.total) }
+Check 'independent merge counts agree with translationExact of each build (old and new are not exact)' ((-not (Test-CountsExact $oldExpected.Counts)) -and (-not (Test-CountsExact $newExpected.Counts)))
+Check 'the newer build lacks exactly one bundled key, UI.ini|TTgen|49, and has nothing new or changed' (@($newExpected.Counts.keys.removed).Count -eq 1 -and @($newExpected.Counts.keys.removed)[0] -eq 'UI.ini|TTgen|49' -and $newExpected.Counts.new -eq 0 -and $newExpected.Counts.kept -eq 0 -and $newExpected.Counts.english -eq 0)
 
 $game = Join-Path $Work '게임 사본 Mirklurk'
 New-Item -ItemType Directory -Path $game | Out-Null
@@ -803,7 +823,8 @@ Check 'settings unchanged and no data.win.build left' ((Sha $settings) -eq $sett
 $r = Run-Bat $restore
 Check-Original 'cleanup after failed self check'
 
-Write-Host '[17c] the bundled translation matches this build: a forced merge gives the same keys and values (identity)'
+Write-Host '[17c] the bundled translation matches this build (the exact build): a forced merge gives the same keys and values (identity)'
+Reset-Game 'exact'
 $r = Run-Bat $install '-TestFault force-merge'
 Check 'install exit 0' ($r.Code -eq 0)
 Check 'data.win is the same patched build' ((Sha $dataWin) -eq $patched)
@@ -818,6 +839,37 @@ $report = [System.IO.File]::ReadAllText($reportFile, [System.Text.Encoding]::UTF
 Check 'report lists no English sentence (only key names and counts)' ($report.Contains("그대로 사용 $payloadKeys") -and -not $report.Contains('Load Game') -and -not $report.Contains('A brand new'))
 $r = Run-Bat $restore
 Check-Original 'forced merge restore'
+
+Write-Host '[17c2] the exact build: a normal install uses the bundled bytes without a merge; reinstall and restore'
+$r = Run-Bat $install
+Check 'exact build install exit 0' ($r.Code -eq 0)
+Check-Installed 'exact build install'
+$r = Run-Bat $install
+Check 'exact build reinstall exit 0' ($r.Code -eq 0)
+Check-Installed 'exact build reinstall'
+$r = Run-Bat $restore
+Check 'exact build restore exit 0' ($r.Code -eq 0)
+Check-Original 'exact build restore'
+
+Write-Host '[17c3] the newer build (bundle has a key it lacks): merged, report names keys only'
+Reset-Game 'new'
+$r = Run-Bat $install
+Check 'newer build install exit 0' ($r.Code -eq 0)
+Check-Installed 'newer build install'
+$s = Read-State
+$nc = $newExpected.Counts
+Check "newer build: merge counts equal the independent merge (translated $($nc.translated), kept $($nc.kept), english $($nc.english), new $($nc.new), removed $($nc.removed))" (
+    $s.merge.translated -eq $nc.translated -and $s.merge.changedKept -eq $nc.kept -and $s.merge.changedEnglish -eq $nc.english -and $s.merge.new -eq $nc.new -and $s.merge.removed -eq $nc.removed)
+$report = [System.IO.File]::ReadAllText($reportFile, [System.Text.Encoding]::UTF8)
+$englishLeak = @()
+foreach ($n in $iniNames) {
+    foreach ($line in [System.IO.File]::ReadAllLines((Join-Path $NewEnglish $n), [System.Text.Encoding]::UTF8)) {
+        if ($line -match '^.*?="(.{15,})"$' -and $report.Contains($Matches[1])) { $englishLeak += $Matches[1] }
+    }
+}
+Check "newer build: the report holds no English sentence of the game's English files ($($englishLeak.Count) found)" ($englishLeak.Count -eq 0 -and $report.Contains('UI.ini|TTgen|49'))
+$r = Run-Bat $restore
+Check-Original 'newer build restore'
 
 Write-Host '[17d] English text cannot be read: a verified build falls back to the bundled files with a warning'
 Reset-Game 'old'
@@ -838,7 +890,9 @@ Write-Host $r.Text
 Check 'old build install exit 0' ($r.Code -eq 0)
 Check-Installed 'old build install'
 $s = Read-State
-Check 'old build: the translation was merged (2 keys of the bundle are not in this build, 2 sentences differ)' ($s.merge.removed -eq 2 -and $s.merge.changedKept -eq 2 -and $s.merge.new -eq 0)
+$oc = $oldExpected.Counts
+Check "old build: the translation was merged as the independent merge says (translated $($oc.translated), kept $($oc.kept), english $($oc.english), new $($oc.new), removed $($oc.removed))" (
+    $s.merge.translated -eq $oc.translated -and $s.merge.changedKept -eq $oc.kept -and $s.merge.changedEnglish -eq $oc.english -and $s.merge.new -eq $oc.new -and $s.merge.removed -eq $oc.removed -and $oc.removed -eq 3 -and $oc.kept -eq 2)
 $r = Run-Bat $install
 Check 'old build reinstall exit 0' ($r.Code -eq 0)
 Check-Installed 'old build reinstall'
@@ -941,7 +995,10 @@ if ($PreviousZip) {
     Write-Host "[13] upgrade from the previously published package ($($oldManifest.version))"
     Reset-Game 'old'
     $r = Run-Bat $install '' $oldPkg
-    Check "old $($oldManifest.version) installed" ($r.Code -eq 0 -and (Sha $dataWin) -eq $oldManifest.patchedSha256)
+    # The previous package may list several builds: take the patched hash it gives for the build we installed on.
+    $oldEntry = @($oldManifest.builds | Where-Object { $_.originalSha256 -eq $oldB.Orig })
+    $oldPatchedSha = if ($oldEntry.Count -eq 1) { $oldEntry[0].patchedSha256 } else { $oldManifest.patchedSha256 }
+    Check "old $($oldManifest.version) installed" ($r.Code -eq 0 -and $null -ne $oldPatchedSha -and (Sha $dataWin) -eq $oldPatchedSha)
     Save-Stash 'v1'
     $r = Run-Bat $install
     Write-Host $r.Text
@@ -954,7 +1011,7 @@ if ($PreviousZip) {
 
     Write-Host '[14] restore directly with the new package over an old installation'
     $r = Run-Bat $install '' $oldPkg
-    Check 'old version installed again' ((Sha $dataWin) -eq $oldManifest.patchedSha256)
+    Check 'old version installed again' ($null -ne $oldPatchedSha -and (Sha $dataWin) -eq $oldPatchedSha)
     $r = Run-Bat $restore
     Check 'new restore over old install exit 0' ($r.Code -eq 0)
     Check-Original 'new restore over old install'

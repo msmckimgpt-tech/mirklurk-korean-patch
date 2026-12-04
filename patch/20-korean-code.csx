@@ -309,23 +309,30 @@ Sub(UIDRAW, "helpbox-lift",
     "var TTY = tty - (S * 3);",
     "var TTY = tty - (S * ((global.language == \"Korean\" && S <= 3) ? 11 : 3));");
 
-// ---- Korean IME. The runner only positions the IME composition window and never turns the IME
-// off, so with the IME in Hangul mode every game key opens a composition box at the top-left of
-// the screen and the game does not receive the key. In Korean, the IME is detached from the game
-// window except while the character name is being typed. imm32 handles and flags are passed as
-// pointers (ty_string), which puts them in the integer argument registers; the unused return
-// value is declared ty_real. No new local variable is added to the event.
+// ---- Korean IME and character name input. The runner only positions the IME composition window
+// and never turns the IME off, so with the IME in Hangul mode every game key opens a composition
+// box at the top-left of the screen and the game does not receive the key. Typing Hangul in a full
+// screen game switched it to windowed mode with a broken aspect ratio (reported on build 27110335;
+// the cause was not confirmed, the IME windows that appear when the IME is re-attached for the
+// name box are the suspect). So in Korean the IME stays detached for good, and the name box
+// composes Hangul itself from the Latin letters of the
+// Korean 2-set (dubeolsik) layout: keyboard_string grows by the typed letters, and the added
+// letters are turned into jamo and syllables. The Hangul key (VK 21) or a click on the box left of
+// the name field switches between Hangul and Latin input (the right Alt key is not used: a lone Alt
+// press opens the Windows menu mode and the runner handles Alt+Enter itself). Other languages keep
+// the original code path (the IME is attached; the original input line runs).
+// imm32 handles and flags are passed as pointers (ty_string), which puts them in the integer
+// argument registers; the unused return value is declared ty_real. No new local variable is added
+// to the events (every temporary is a global koC*), and no array is written (tables are strings).
 //   ImmAssociateContext(hwnd, NULL)                 detach
 //   ImmAssociateContextEx(hwnd, NULL, IACE_DEFAULT) restore (IACE_DEFAULT = 0x10)
-// obj_menu defines editingName only when it is created on the main menu; the in-game pause
-// menu and the death screen use the same object without it, so its existence must be checked.
 After("gml_Object_cursor_Step_1", "korean-ime",
     "if (!global.GML)\n{\n    steam_update();\n}",
     @"if (!variable_global_exists(""koImeDetached""))
 {
     global.koImeDetached = false;
 }
-if (global.koImeDetached != (global.language == ""Korean"" && !(instance_exists(obj_menu) && variable_instance_exists(obj_menu.id, ""editingName"") && obj_menu.editingName)))
+if (global.koImeDetached != (global.language == ""Korean""))
 {
     if (!variable_global_exists(""koImeOff""))
     {
@@ -341,6 +348,309 @@ if (global.koImeDetached != (global.language == ""Korean"" && !(instance_exists(
     {
         external_call(global.koImeOn, window_handle(), ptr(0), ptr(16));
     }
+}");
+// Full screen guard while the character name is typed (Korean only). If the full screen state is
+// lost (window_get_fullscreen turns false: the runner handles Alt+Enter itself) or the application
+// surface no longer matches the display, the state is restored with the same calls and order the
+// options menu uses to turn full screen on (obj_menu Step_0 case 6: window_set_fullscreen,
+// resolution_set, window_enable_borderless_fullscreen, then display_set_gui_maximize as after every
+// options choice). It runs only while obj_menu.editingName is true and the new game screen is open
+// (editingName is not reset when that screen is left with Back), so a change made in the options
+// menu is not undone. Full screen is remembered once when name editing starts (global.koFsWas),
+// each repair waits 200 ms after the previous one and at most 5 repairs are made per editing session.
+After("gml_Object_cursor_Step_1", "korean-fs-restore",
+    "if (!global.GML)\n{\n    steam_update();\n}",
+    @"if (global.language == ""Korean"" && instance_exists(obj_menu) && variable_instance_exists(obj_menu.id, ""editingName"") && obj_menu.editingName && obj_menu.subIsActive && obj_menu.activeSubMenu == obj_menu.subMenuNEW)
+{
+    if (!variable_global_exists(""koFsEdit"") || !global.koFsEdit)
+    {
+        global.koFsEdit = true;
+        global.koFsWas = window_get_fullscreen();
+        global.koFsTry = 0;
+        global.koFsT = current_time - 1000;
+    }
+    if (global.koFsWas && window_has_focus() && global.koFsTry < 5 && current_time - global.koFsT >= 200 && variable_global_exists(""dsWidth"") && (!window_get_fullscreen() || surface_get_width(application_surface) != display_get_width() || surface_get_height(application_surface) != display_get_height()))
+    {
+        global.koFsTry += 1;
+        global.koFsT = current_time;
+        window_set_fullscreen(true);
+        resolution_set(global.dsWidth, global.dsHeight);
+        window_enable_borderless_fullscreen(false);
+        display_set_gui_maximize();
+    }
+}
+else if (variable_global_exists(""koFsEdit""))
+{
+    global.koFsEdit = false;
+}");
+// Name box input (new game screen). Composer: jamo of the typed letters are combined into the last
+// syllable only while it is still the text this code produced last (global.koCompEnd), so a click,
+// a mode switch or a virtual keyboard key commits it. Backspace removes one jamo of that syllable.
+// The 38 character limit applies to the composed text, and merging into the last syllable is still
+// possible at the limit.
+Sub(MENUDRAW, "korean-name-input",
+    "if ((keyboard_check(vk_anykey) && string_length(charName) < 38) && !keyboard_check_pressed(vk_backspace) && !keyboard_check_pressed(vk_enter))",
+    @"if (global.language == ""Korean"")
+{
+    if (!variable_global_exists(""koCompEnd""))
+    {
+        global.koCompEnd = """";
+        global.koHangul = true;
+    }
+    if (keyboard_check_pressed(21))
+    {
+        global.koHangul = !global.koHangul;
+        global.koCompEnd = """";
+    }
+    if (string_length(keyboard_string) > string_length(charName) && string_copy(keyboard_string, 1, string_length(charName)) == charName && !keyboard_check_pressed(vk_backspace) && !keyboard_check_pressed(vk_enter))
+    {
+        global.koCd = string_delete(keyboard_string, 1, string_length(charName));
+        global.koCt = charName;
+        global.koCi = 1;
+        while (global.koCi <= string_length(global.koCd))
+        {
+            global.koCh = string_char_at(global.koCd, global.koCi);
+            global.koCn = ord(global.koCh);
+            global.koCl = -1;
+            global.koCv = -1;
+            if (global.koHangul && ((global.koCn >= 65 && global.koCn <= 90) || (global.koCn >= 97 && global.koCn <= 122)))
+            {
+                global.koCl = string_pos(global.koCh, ""rRseEfaqQtTdwWczxvg"") - 1;
+                if (global.koCl < 0)
+                {
+                    global.koCl = string_pos(string_lower(global.koCh), ""rRseEfaqQtTdwWczxvg"") - 1;
+                }
+                global.koCv = string_pos(global.koCh, ""koiOjpuPhynbml"") - 1;
+                if (global.koCv < 0)
+                {
+                    global.koCv = string_pos(string_lower(global.koCh), ""koiOjpuPhynbml"") - 1;
+                }
+            }
+            global.koCr = """";
+            global.koCf = false;
+            if (global.koCl >= 0 || global.koCv >= 0)
+            {
+                global.koCk = 0;
+                if (string_length(global.koCt) > 0 && global.koCompEnd == global.koCt)
+                {
+                    global.koCx = ord(string_char_at(global.koCt, string_length(global.koCt)));
+                    global.koCq = string_delete(global.koCt, string_length(global.koCt), 1);
+                    if (global.koCx >= 44032 && global.koCx <= 55203)
+                    {
+                        global.koCk = 1;
+                        global.koCa = (global.koCx - 44032) div 588;
+                        global.koCb = ((global.koCx - 44032) mod 588) div 28;
+                        global.koCe = (global.koCx - 44032) mod 28;
+                    }
+                    else if (global.koCx >= 12593 && global.koCx <= 12622 && string_pos(chr(48 + (global.koCx - 12593)), ""013678@ABDEFGHIJKLM"") > 0)
+                    {
+                        global.koCk = 2;
+                        global.koCa = string_pos(chr(48 + (global.koCx - 12593)), ""013678@ABDEFGHIJKLM"") - 1;
+                    }
+                    else if (global.koCx >= 12623 && global.koCx <= 12643)
+                    {
+                        global.koCk = 3;
+                        global.koCa = global.koCx - 12623;
+                    }
+                }
+                if (global.koCl >= 0)
+                {
+                    global.koCm = ord(string_char_at(""124708@A0CDEF0GHIJK"", global.koCl + 1)) - 48;
+                    if (global.koCk == 1 && global.koCm > 0)
+                    {
+                        if (global.koCe == 0)
+                        {
+                            global.koCr = global.koCq + chr(44032 + (((global.koCa * 21) + global.koCb) * 28) + global.koCm);
+                            global.koCf = true;
+                        }
+                        else
+                        {
+                            global.koCj = 1;
+                            while (global.koCj <= 27 && !global.koCf)
+                            {
+                                if ((ord(string_char_at(""000104400888888800A000000000"", global.koCj + 1)) - 48) == global.koCe && (ord(string_char_at(""000C0FK001@ACIJK00C000000000"", global.koCj + 1)) - 48) == global.koCm)
+                                {
+                                    global.koCr = global.koCq + chr(44032 + (((global.koCa * 21) + global.koCb) * 28) + global.koCj);
+                                    global.koCf = true;
+                                }
+                                global.koCj += 1;
+                            }
+                        }
+                    }
+                    if (!global.koCf)
+                    {
+                        global.koCr = global.koCt + chr(12593 + (ord(string_char_at(""013678@ABDEFGHIJKLM"", global.koCl + 1)) - 48));
+                        global.koCf = true;
+                    }
+                }
+                else
+                {
+                    global.koCm = ord(string_char_at(""012345678<=ABD"", global.koCv + 1)) - 48;
+                    if (global.koCk == 2)
+                    {
+                        global.koCr = global.koCq + chr(44032 + (((global.koCa * 21) + global.koCm) * 28));
+                        global.koCf = true;
+                    }
+                    else if (global.koCk == 3 || (global.koCk == 1 && global.koCe == 0))
+                    {
+                        global.koCy = global.koCa;
+                        if (global.koCk == 1)
+                        {
+                            global.koCy = global.koCb;
+                        }
+                        global.koCj = 1;
+                        while (global.koCj <= 7 && !global.koCf)
+                        {
+                            if ((ord(string_char_at(""888===B"", global.koCj)) - 48) == global.koCy && (ord(string_char_at(""01D45DD"", global.koCj)) - 48) == global.koCm)
+                            {
+                                global.koCz = ord(string_char_at(""9:;>?@C"", global.koCj)) - 48;
+                                if (global.koCk == 3)
+                                {
+                                    global.koCr = global.koCq + chr(12623 + global.koCz);
+                                }
+                                else
+                                {
+                                    global.koCr = global.koCq + chr(44032 + (((global.koCa * 21) + global.koCz) * 28));
+                                }
+                                global.koCf = true;
+                            }
+                            global.koCj += 1;
+                        }
+                    }
+                    else if (global.koCk == 1)
+                    {
+                        global.koCy = global.koCe;
+                        global.koCz = 0;
+                        if ((ord(string_char_at(""000C0FK001@ACIJK00C000000000"", global.koCe + 1)) - 48) > 0)
+                        {
+                            global.koCy = ord(string_char_at(""000C0FK001@ACIJK00C000000000"", global.koCe + 1)) - 48;
+                            global.koCz = ord(string_char_at(""000104400888888800A000000000"", global.koCe + 1)) - 48;
+                        }
+                        global.koCr = global.koCq + chr(44032 + (((global.koCa * 21) + global.koCb) * 28) + global.koCz) + chr(44032 + (((ord(string_char_at(""@AB@C@@DF@@@@@@@GH@JKLMOPQRS"", global.koCy + 1)) - 65) * 21) + global.koCm) * 28);
+                        global.koCf = true;
+                    }
+                    if (!global.koCf)
+                    {
+                        global.koCr = global.koCt + chr(12623 + global.koCm);
+                        global.koCf = true;
+                    }
+                }
+                if (string_length(global.koCr) <= 38)
+                {
+                    global.koCt = global.koCr;
+                    global.koCompEnd = global.koCt;
+                }
+            }
+            else if (global.koCn >= 32)
+            {
+                if (string_length(global.koCt) < 38)
+                {
+                    global.koCt = global.koCt + global.koCh;
+                    global.koCompEnd = """";
+                }
+            }
+            global.koCi += 1;
+        }
+        charName = global.koCt;
+    }
+    keyboard_string = charName;
+}
+if (global.language != ""Korean"" && ((keyboard_check(vk_anykey) && string_length(charName) < 38) && !keyboard_check_pressed(vk_backspace) && !keyboard_check_pressed(vk_enter)))");
+Sub(MENUDRAW, "korean-name-backspace",
+    "charName = string_delete(charName, string_length(charName), 1);\n                        canSwitch = false;",
+    @"if (global.language == ""Korean"")
+{
+    global.koCt = charName;
+    if (string_length(global.koCt) > 0)
+    {
+        global.koCx = ord(string_char_at(global.koCt, string_length(global.koCt)));
+        global.koCq = string_delete(global.koCt, string_length(global.koCt), 1);
+        global.koCr = global.koCq;
+        global.koCf = false;
+        if (variable_global_exists(""koCompEnd"") && global.koCompEnd == global.koCt)
+        {
+            if (global.koCx >= 44032 && global.koCx <= 55203)
+            {
+                global.koCa = (global.koCx - 44032) div 588;
+                global.koCb = ((global.koCx - 44032) mod 588) div 28;
+                global.koCe = (global.koCx - 44032) mod 28;
+                global.koCf = true;
+                if (global.koCe > 0)
+                {
+                    global.koCz = 0;
+                    if ((ord(string_char_at(""000C0FK001@ACIJK00C000000000"", global.koCe + 1)) - 48) > 0)
+                    {
+                        global.koCz = ord(string_char_at(""000104400888888800A000000000"", global.koCe + 1)) - 48;
+                    }
+                    global.koCr = global.koCq + chr(44032 + (((global.koCa * 21) + global.koCb) * 28) + global.koCz);
+                }
+                else
+                {
+                    global.koCy = -1;
+                    global.koCj = 1;
+                    while (global.koCj <= 7 && global.koCy < 0)
+                    {
+                        if ((ord(string_char_at(""9:;>?@C"", global.koCj)) - 48) == global.koCb)
+                        {
+                            global.koCy = ord(string_char_at(""888===B"", global.koCj)) - 48;
+                        }
+                        global.koCj += 1;
+                    }
+                    if (global.koCy >= 0)
+                    {
+                        global.koCr = global.koCq + chr(44032 + (((global.koCa * 21) + global.koCy) * 28));
+                    }
+                    else
+                    {
+                        global.koCr = global.koCq + chr(12593 + (ord(string_char_at(""013678@ABDEFGHIJKLM"", global.koCa + 1)) - 48));
+                    }
+                }
+            }
+            else if (global.koCx >= 12623 && global.koCx <= 12643)
+            {
+                global.koCj = 1;
+                while (global.koCj <= 7 && !global.koCf)
+                {
+                    if ((ord(string_char_at(""9:;>?@C"", global.koCj)) - 48) == (global.koCx - 12623))
+                    {
+                        global.koCr = global.koCq + chr(12623 + (ord(string_char_at(""888===B"", global.koCj)) - 48));
+                        global.koCf = true;
+                    }
+                    global.koCj += 1;
+                }
+            }
+        }
+        charName = global.koCr;
+        if (global.koCf)
+        {
+            global.koCompEnd = charName;
+        }
+        else
+        {
+            global.koCompEnd = """";
+        }
+    }
+    keyboard_string = charName;
+}
+else
+{
+    charName = string_delete(charName, string_length(charName), 1);
+}
+                        canSwitch = false;");
+After(MENUDRAW, "korean-name-mode",
+    "draw_sprite_ext(spr_ui_24x24, virtpic, virtx, virty, S, S, 0, c_white, 1);",
+    @"if (global.language == ""Korean"" && editingName && variable_global_exists(""koHangul""))
+{
+    if (gui_cursor_within((CX - S8 - TW) - S24, S24, virty, S24) && C.leftRelease)
+    {
+        global.koHangul = !global.koHangul;
+        global.koCompEnd = """";
+        click_sound(snd_ui_click_klaemma);
+    }
+    draw_sprite_stretched_ext(spr_ui_frame_smallest, 2, (CX - S8 - TW) - S24, virty, S24, S24, c_white, 1);
+    draw_set_halign(fa_center);
+    draw_set_valign(fa_middle);
+    textf_outliner1(((CX - S8 - TW) - S24) + (S24 / 2), virty + (S24 / 2), global.koHangul ? ""한"" : ""A"", -S, -S, global.c_paleCanvas);
 }");
 
 // ---- Images registered by 15-images.csx (group images; miss-popup and flags require it).

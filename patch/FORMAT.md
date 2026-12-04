@@ -244,6 +244,8 @@
 - `edits`: 20-korean-code.csx의 `Sub`/`After`/`Choose` 첫 줄 인자(편집 id). 모든 편집은 정확히 한 그룹에 속해야 하고, 그룹이 적은 편집 id는 모두 스크립트에 있어야 한다(어긋나면 스크립트가 시작하지 않는다). `font`와 `images`는 스크립트 전체가 한 편집(`font-atlas`, `images-register`)이다.
 - `markers`: 이 그룹이 넣은 코드에만 있고 원본에는 없는 디컴파일 텍스트 조각. 변수 이름(`koHead`)이나 한국어 문자열처럼 게임이 우연히 쓸 수 없는 것을 고른다. `"Korean"` 같은 흔한 문자열은 공식 한국어가 생기면 거짓 양성이 되므로 쓰지 않는다. 입력 데이터에 하나라도 있으면 그 그룹은 `already-patched`, 패치 뒤에는 모두 있어야 하고(`selfcheck`), 적용하지 않은 그룹의 표식은 없어야 한다. 코드를 바꾸지 않는 그룹(`font`, `images`)은 비워 둔다(글리프 수, 스프라이트로 검사).
 
+- `ime` 그룹(중요): 한국어에서 Windows 입력기를 항상 떼어 두고(`cursor_Step_1`), 새 게임 이름 칸(`obj_menu` Draw_64)의 입력을 게임이 직접 두벌식으로 조합한다. 영문 글쇠(`keyboard_string`의 증가분)를 자모로 바꾸고, 한/영 키(VK 21), 입력칸 왼쪽 `한`/`A` 상자 클릭으로 전환한다. 임시 값은 전부 `global.koC*`(지역 변수 금지), 표는 ASCII 문자열(배열 쓰기 금지)이다. 이 규칙은 이름 입력에 한글 필터가 없고(`textf_sanitize_filename`은 파일명 금지 문자만 바꾼다) 38자 제한이 조합 결과에 적용된다는 점을 전제로 하므로, 게임 업데이트로 그 입력 코드가 바뀌면 앵커 검사로 걸러진다. 같은 그룹의 `korean-fs-restore`(`cursor_Step_1`)는 이름 입력 중(`obj_menu.editingName`이고 새 게임 화면이 열려 있을 때, 한국어)에만 전체화면 이탈(`window_get_fullscreen` true에서 false) 또는 `application_surface`와 `display_get_width/height` 불일치를 감지해 옵션 메뉴 case 6과 같은 순서(`window_set_fullscreen(true)`, `resolution_set(global.dsWidth, global.dsHeight)`, `window_enable_borderless_fullscreen(false)`, `display_set_gui_maximize()`)로 되돌린다(전역 `koFs*`, 복구 간격 200ms, 편집 한 번에 최대 5회). 기준 구현과 시험은 `tools/compose_model.py`에 있다.
+
 ### 11.3 환경변수
 
 UndertaleModCli 프로세스에 넘긴다. 하나도 없으면 전체 그룹을 적용하고 하나라도 실패하면 중단하며, 결과는 그룹 도입 전과 바이트 단위로 같다.
