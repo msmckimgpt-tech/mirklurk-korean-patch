@@ -103,10 +103,10 @@ foreach ($pair in @(@('old', $OldGame), @('new', $NewBuild), @('exact', $ExactBu
     Check "$($pair[0]) build input is listed in the package" ($entry.Count -eq 1)
     $builds[$pair[0]] = @{ Key = $pair[0]; Src = $src; Exe = $exe; Orig = $sha; Patched = $entry[0].patchedSha256; Id = $entry[0].steamBuildId; ExeSha = $entry[0].exeSha256; Exact = [bool]$entry[0].translationExact }
 }
-Check 'package lists exactly three builds' (@($manifest.builds).Count -eq 3)
+Check 'package lists the four supported builds' ((@($manifest.builds.steamBuildId | Sort-Object) -join ',') -eq '26967583,27081425,27110335,27311110')
 Check 'exe hashes recorded for all three builds' (($builds.old.ExeSha -eq (Sha $builds.old.Exe)) -and ($builds.new.ExeSha -eq (Sha $builds.new.Exe)) -and ($builds.exact.ExeSha -eq (Sha $builds.exact.Exe)))
-Check 'manifest records fingerprints of the 11 patched code entries and the GEN8 identity for all three builds' (
-    (@($manifest.builds | Where-Object { @($_.entryFingerprints.PSObject.Properties).Count -eq 11 -and $_.gen8.name -eq 'Murkmire' }).Count -eq 3))
+Check 'manifest records fingerprints of the 11 patched code entries and the GEN8 identity for every supported build' (
+    (@($manifest.builds | Where-Object { @($_.entryFingerprints.PSObject.Properties).Count -eq 11 -and $_.gen8.name -eq 'Murkmire' }).Count -eq 4))
 Check 'package carries groups.json and the support scripts' (
     (Test-Path -LiteralPath (Join-Path $pkg 'patch\groups.json')) -and (Test-Path -LiteralPath (Join-Path $pkg 'patch\support\common.csx')) -and
     (Test-Path -LiteralPath (Join-Path $pkg 'patch\support\extract-english.csx')) -and (Test-Path -LiteralPath (Join-Path $pkg 'patch\support\selfcheck.csx')) -and
@@ -123,7 +123,7 @@ Check 'the older and the newer build need a merge (bundled translation is newer)
 # The manifest's translationExact must agree with the independent merge: exact means nothing is new, removed, changed or left in English.
 function Test-CountsExact($c) { return ($c.new -eq 0 -and $c.removed -eq 0 -and $c.kept -eq 0 -and $c.english -eq 0 -and $c.unwritable -eq 0 -and $c.translated -eq $c.total) }
 Check 'independent merge counts agree with translationExact of each build (old and new are not exact)' ((-not (Test-CountsExact $oldExpected.Counts)) -and (-not (Test-CountsExact $newExpected.Counts)))
-Check 'the newer build lacks exactly one bundled key, UI.ini|TTgen|49, and has nothing new or changed' (@($newExpected.Counts.keys.removed).Count -eq 1 -and @($newExpected.Counts.keys.removed)[0] -eq 'UI.ini|TTgen|49' -and $newExpected.Counts.new -eq 0 -and $newExpected.Counts.kept -eq 0 -and $newExpected.Counts.english -eq 0)
+Check 'build 27081425 has the expected missing keys and one revised passage' ((@($newExpected.Counts.keys.removed | Sort-Object) -join ',') -eq 'UI.ini|KeyNames|DropItem,UI.ini|TTgen|49,UI.ini|TTgen|50,UI.ini|TTgen|51' -and $newExpected.Counts.new -eq 0 -and $newExpected.Counts.kept -eq 1 -and $newExpected.Counts.english -eq 0)
 
 $game = Join-Path $Work '게임 사본 Mirklurk'
 New-Item -ItemType Directory -Path $game | Out-Null
@@ -892,7 +892,7 @@ Check-Installed 'old build install'
 $s = Read-State
 $oc = $oldExpected.Counts
 Check "old build: the translation was merged as the independent merge says (translated $($oc.translated), kept $($oc.kept), english $($oc.english), new $($oc.new), removed $($oc.removed))" (
-    $s.merge.translated -eq $oc.translated -and $s.merge.changedKept -eq $oc.kept -and $s.merge.changedEnglish -eq $oc.english -and $s.merge.new -eq $oc.new -and $s.merge.removed -eq $oc.removed -and $oc.removed -eq 3 -and $oc.kept -eq 2)
+    $s.merge.translated -eq $oc.translated -and $s.merge.changedKept -eq $oc.kept -and $s.merge.changedEnglish -eq $oc.english -and $s.merge.new -eq $oc.new -and $s.merge.removed -eq $oc.removed -and $oc.removed -eq 6 -and $oc.kept -eq 3)
 $r = Run-Bat $install
 Check 'old build reinstall exit 0' ($r.Code -eq 0)
 Check-Installed 'old build reinstall'

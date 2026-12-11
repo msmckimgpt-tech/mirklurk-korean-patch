@@ -1089,7 +1089,7 @@
 "Bestiary.ini|Clay|213": "92adfa3b9493e2b0",
 "Bestiary.ini|Clay|214": "a6895d317097fcb0",
 "Bestiary.ini|Clay|215": "7d63ee9f0af156ed",
-"Bestiary.ini|Clay|216": "9b7ee37482e0798d",
+"Bestiary.ini|Clay|216": "89ddcad9d8ffc41f",
 "Bestiary.ini|Clay|217": "b2902f1840b8d7c7",
 "Bestiary.ini|Clay|LockedPop": "fdef2b2cbc0e62d8",
 "Bestiary.ini|Clay|SummonBlock": "08f1077357abcfdd",
@@ -1183,5 +1183,8 @@
 "Nature.ini|Titles|13": "9cf16753ad90bab4",
 "Nature.ini|Titles|18": "ce5cf6be395b5ae5",
 "Nature.ini|Titles|19": "ae7c23c05aa9063f",
-"Nature.ini|Titles|20": "7543eb897f4343eb"
+"Nature.ini|Titles|20": "7543eb897f4343eb",
+"UI.ini|KeyNames|DropItem": "c2e27d42bfdf9e0b",
+"UI.ini|TTgen|50": "ba74e66417f6c711",
+"UI.ini|TTgen|51": "e71191f457395ff4"
 }

@@ -803,7 +803,7 @@ function Get-SourceHash([string]$text, $sha) {
 # True when the translation of a key whose English text changed cannot be trusted any more: it uses other
 # key tokens, quote markers or emphasis marks than the new English text.
 function Test-FormatMismatch([string]$english, [string]$korean) {
-    foreach ($token in 'FFF', 'LLL', 'RRR', 'SSS', 'UUU', 'EEE', 'XXX', 'KKK', 'CCC', "''", '*') {
+    foreach ($token in 'FFF', 'LLL', 'RRR', 'SSS', 'UUU', 'EEE', 'XXX', 'KKK', 'QQQ', 'DDD', 'CCC', "''", '*') {
         $pattern = [regex]::Escape($token)
         if ([regex]::Matches($english, $pattern).Count -ne [regex]::Matches($korean, $pattern).Count) { return $true }
     }

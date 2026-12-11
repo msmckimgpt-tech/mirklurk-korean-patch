@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mlini  # noqa: E402
 
-TOKENS = ['FFF', 'LLL', 'RRR', 'SSS', 'UUU', 'EEE', 'XXX', 'KKK', 'CCC']
+TOKENS = ['FFF', 'LLL', 'RRR', 'SSS', 'UUU', 'EEE', 'XXX', 'KKK', 'QQQ', 'DDD', 'CCC']
 # Latin runs that are allowed to stay in Korean text.
 LATIN_OK = set(TOKENS) | {'XP', 'AP', 'HP', 'FPS', 'UI', 'Steam', 'Discord', 'Delete', 'Enter', 'Esc',
                           'Alpha', 'KG', 'kg', 'x', 'X', 'Mattias', 'Myde', 'EDYM', 'PIXELS', 'Edym', 'Pixels',

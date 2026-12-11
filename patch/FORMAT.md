@@ -114,7 +114,7 @@
 | `UI.ini [KeyNames] Swap` | `무기 교체 (X): 1` |
 | `UI.ini [Actions] LootAll` | `모두 줍기 (G)` |
 
-## 5. 키 치환 토큰 `FFF LLL RRR SSS UUU EEE XXX KKK`
+## 5. 키 치환 토큰 `FFF LLL RRR SSS UUU EEE XXX KKK QQQ DDD`
 
 대상: `UI.ini [TTgen]` 전부(`ToUse`, `ToEquip`, `ToPlace`, `ToAim`, `ToConsume`, `ToContinue` 포함), `[TThelper] HelpMenu`, `[Tutorial]`, `[Menus] PressEnter`. 원문에 토큰이 있는 키에만 쓴다.
 
@@ -127,6 +127,8 @@
 | `EEE` | 턴 종료 |
 | `XXX` | 무기 교체 |
 | `KKK` | 엄격 이동 |
+| `QQQ` | 메뉴 닫기 |
+| `DDD` | 아이템 내려놓기 |
 
 ### 5.1 공백
 

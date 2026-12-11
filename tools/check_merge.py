@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mlini  # noqa: E402
 
-TOKENS = ['FFF', 'LLL', 'RRR', 'SSS', 'UUU', 'EEE', 'XXX', 'KKK', 'CCC', "''", '*']
+TOKENS = ['FFF', 'LLL', 'RRR', 'SSS', 'UUU', 'EEE', 'XXX', 'KKK', 'QQQ', 'DDD', 'CCC', "''", '*']
 JOSA = re.compile(r'(FFF|LLL|RRR|SSS|UUU|EEE|XXX|KKK)\{(을/를|이/가|은/는|과/와|으로/로|이나/나)\}')
 
 
